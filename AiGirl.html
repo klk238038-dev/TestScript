@@ -21,6 +21,7 @@
             width: 100%;
             height: 100%;
         }
+        /* Боковая панель с чатами */
         .sidebar {
             width: 240px;
             min-width: 170px;
@@ -89,6 +90,8 @@
             background-color: rgba(255, 80, 80, 0.25);
             color: #ff6b6b;
         }
+
+        /* Основное окно чата */
         .main-chat {
             flex: 1;
             min-width: 0;
@@ -97,17 +100,22 @@
             flex-direction: column;
             background-color: #1e1e1e;
         }
-        /* Принудительный фулл-экран поверх всего экрана страницы */
-        body.force-fullscreen .sidebar {
-            display: none;
+
+        /* Когда включён режим во весь экран — скрываем список чатов слева */
+        body.force-fullscreen .sidebar,
+        body.chat-expanded .sidebar {
+            display: none !important;
         }
-        body.force-fullscreen .main-chat {
+
+        body.force-fullscreen .main-chat,
+        body.chat-expanded .main-chat {
             position: fixed;
             inset: 0;
             width: 100vw;
             height: 100dvh;
             z-index: 9999;
         }
+
         .chat-header {
             background-color: #262626;
             padding: 10px 16px;
@@ -225,6 +233,7 @@
             flex-shrink: 0;
         }
         .send-btn:hover { background-color: #005bb5; }
+
         @media (max-width: 650px) {
             .sidebar { width: 145px; min-width: 120px; }
             .memory-badge { display: none; }
@@ -257,6 +266,12 @@
 </div>
 
 <script>
+    // =========================================================================
+    // 🧠 ВОЛШЕБНАЯ КОРОБОЧКА С КАРТОЧКАМИ (ВОПРОС — ОТВЕТ)
+    // =========================================================================
+    // keywords — с маленькой буквы в кавычках
+    // answers — текст ответа (можно {name} для подстановки имени)
+    // image — путь или ссылка на картинку (необязательно)
     const knowledgeBase = [
         {
             keywords: ["привет", "здравствуй", "ку", "хай"],
@@ -291,23 +306,27 @@
         "Хм, интересная фраза. Можешь научить меня отвечать на неё в коде."
     ];
 
-    function getNativeFullscreenElement() {
-        return document.fullscreenElement || document.webkitFullscreenElement || null;
+    // =========================================================================
+    // ⛶ ПОЛНОЭКРАННЫЙ РЕЖИМ
+    // =========================================================================
+    function isFullScreenState() {
+        return Boolean(
+            document.fullscreenElement ||
+            document.webkitFullscreenElement ||
+            document.body.classList.contains("force-fullscreen") ||
+            document.body.classList.contains("chat-expanded")
+        );
     }
 
     function syncFullscreenButton() {
         const btn = document.getElementById("fullscreen-btn");
         if (!btn) return;
-        const active = Boolean(getNativeFullscreenElement() || document.body.classList.contains("force-fullscreen"));
-        btn.innerText = active ? "✕ Выйти" : "⛶ На весь экран";
+        btn.innerText = isFullScreenState() ? "✕ Выйти" : "⛶ На весь экран";
     }
 
     async function toggleFullScreen() {
-        const nativeFs = getNativeFullscreenElement();
-        const forced = document.body.classList.contains("force-fullscreen");
-
-        if (nativeFs || forced) {
-            document.body.classList.remove("force-fullscreen");
+        if (isFullScreenState()) {
+            document.body.classList.remove("force-fullscreen", "chat-expanded");
             try {
                 if (document.fullscreenElement && document.exitFullscreen) {
                     await document.exitFullscreen();
@@ -319,35 +338,36 @@
             return;
         }
 
-        document.body.classList.add("force-fullscreen");
-        const el = document.documentElement;
+        document.body.classList.add("force-fullscreen", "chat-expanded");
         try {
+            const el = document.documentElement;
             if (el.requestFullscreen) {
                 await el.requestFullscreen({ navigationUI: "hide" });
             } else if (el.webkitRequestFullscreen) {
                 el.webkitRequestFullscreen();
             }
-        } catch (e) {
-            // Если оболочка не даёт системный фулл-экран, остаётся растянутый на весь экран чат
-        }
+        } catch (e) {}
         syncFullscreenButton();
     }
 
     document.addEventListener("fullscreenchange", () => {
-        if (!getNativeFullscreenElement()) {
-            document.body.classList.remove("force-fullscreen");
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            document.body.classList.remove("force-fullscreen", "chat-expanded");
         }
         syncFullscreenButton();
     });
 
     document.addEventListener("webkitfullscreenchange", () => {
-        if (!getNativeFullscreenElement()) {
-            document.body.classList.remove("force-fullscreen");
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            document.body.classList.remove("force-fullscreen", "chat-expanded");
         }
         syncFullscreenButton();
     });
 
-    const STORAGE_KEY = "my_custom_ai_chats_v5";
+    // =========================================================================
+    // 💾 ХРАНЕНИЕ ЧАТОВ И ПАМЯТЬ
+    // =========================================================================
+    const STORAGE_KEY = "my_custom_ai_chats_v6";
     let memoryFallback = null;
 
     function readStorage() {
@@ -433,6 +453,9 @@
         renderAll();
     }
 
+    // =========================================================================
+    // 🧠 ЛОГИКА ОТВЕТОВ С ПАМЯТЬЮ КОНТЕКСТА ЧАТА
+    // =========================================================================
     function getBotResponse(userText, chat) {
         const cleanText = userText.toLowerCase().trim();
         const userHistory = chat.messages
