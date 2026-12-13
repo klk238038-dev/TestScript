@@ -6,40 +6,48 @@
     <title>Мой ИИ — Чаты и Память</title>
     <style>
         * { box-sizing: border-box; }
-        body {
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             background-color: #121212;
             color: #ffffff;
-            margin: 0;
-            height: 100vh;
-            width: 100vw;
-            display: flex;
             overflow: hidden;
+        }
+        .app-layout {
+            display: flex;
+            width: 100%;
+            height: 100%;
         }
         /* Боковая панель с чатами */
         .sidebar {
-            width: 260px;
+            width: 240px;
+            min-width: 170px;
             background-color: #191919;
             border-right: 1px solid #2e2e2e;
             display: flex;
             flex-direction: column;
             padding: 12px;
             gap: 10px;
+            height: 100%;
         }
         .new-chat-btn {
-            padding: 12px;
+            padding: 11px 12px;
             border: none;
             border-radius: 10px;
             background-color: #0078ff;
             color: #fff;
-            font-size: 15px;
+            font-size: 14px;
             font-weight: bold;
             cursor: pointer;
-            transition: background 0.2s;
+            flex-shrink: 0;
         }
         .new-chat-btn:hover { background-color: #005bb5; }
         .chat-list {
             flex: 1;
+            min-height: 0;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
@@ -49,12 +57,12 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 10px 12px;
+            padding: 9px 10px;
             border-radius: 8px;
             background-color: #242424;
             cursor: pointer;
             font-size: 14px;
-            gap: 8px;
+            gap: 6px;
         }
         .chat-item:hover { background-color: #2f2f2f; }
         .chat-item.active {
@@ -63,6 +71,7 @@
         }
         .chat-title {
             flex: 1;
+            min-width: 0;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -75,6 +84,7 @@
             font-size: 14px;
             padding: 2px 6px;
             border-radius: 4px;
+            flex-shrink: 0;
         }
         .delete-chat-btn:hover {
             background-color: rgba(255, 80, 80, 0.25);
@@ -84,27 +94,34 @@
         /* Основное окно чата */
         .main-chat {
             flex: 1;
+            min-width: 0;
+            height: 100%;
             display: flex;
             flex-direction: column;
             background-color: #1e1e1e;
-            height: 100vh;
-            min-width: 0;
         }
         .chat-header {
             background-color: #262626;
-            padding: 12px 20px;
-            font-size: 17px;
+            padding: 10px 16px;
+            font-size: 16px;
             font-weight: bold;
             border-bottom: 1px solid #333;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        #current-chat-title {
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
         .header-right {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             flex-shrink: 0;
         }
         .memory-badge {
@@ -112,41 +129,42 @@
             font-weight: normal;
             color: #9be7a0;
             background-color: rgba(155, 231, 160, 0.12);
-            padding: 5px 10px;
+            padding: 4px 10px;
             border-radius: 999px;
+            white-space: nowrap;
         }
         .fullscreen-btn {
             background-color: #363636;
             color: #ffffff;
             border: 1px solid #4a4a4a;
             border-radius: 8px;
-            padding: 6px 12px;
-            font-size: 13px;
+            padding: 6px 10px;
+            font-size: 12px;
             cursor: pointer;
-            transition: background 0.2s;
+            white-space: nowrap;
         }
         .fullscreen-btn:hover {
             background-color: #484848;
         }
         .chat-box {
             flex: 1;
-            padding: 20px;
+            min-height: 0;
+            padding: 16px;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 10px;
         }
         .message {
-            max-width: 72%;
-            padding: 12px 16px;
+            max-width: 78%;
+            padding: 11px 15px;
             border-radius: 15px;
             line-height: 1.45;
             word-wrap: break-word;
-            animation: fadeIn 0.2s ease-in-out;
         }
         .message img {
             max-width: 100%;
-            max-height: 320px;
+            max-height: 280px;
             object-fit: contain;
             border-radius: 10px;
             margin-top: 8px;
@@ -164,64 +182,76 @@
             align-self: flex-start;
             border-bottom-left-radius: 3px;
         }
+
+        /* Панель ввода — всегда видна внизу */
         .input-area {
             display: flex;
-            padding: 15px;
+            padding: 12px 14px;
             background-color: #262626;
             border-top: 1px solid #333;
             gap: 10px;
+            flex-shrink: 0;
         }
-        input {
+        #user-input {
             flex: 1;
-            padding: 12px 14px;
-            border: none;
+            min-width: 0;
+            padding: 11px 14px;
+            border: 1px solid #474747;
             border-radius: 8px;
             background-color: #383838;
-            color: white;
+            color: #ffffff;
             font-size: 15px;
             outline: none;
         }
+        #user-input:focus {
+            border-color: #0078ff;
+        }
         .send-btn {
-            padding: 12px 20px;
+            padding: 11px 18px;
             border: none;
             border-radius: 8px;
             background-color: #0078ff;
-            color: white;
+            color: #ffffff;
             font-size: 15px;
             font-weight: bold;
             cursor: pointer;
+            flex-shrink: 0;
         }
         .send-btn:hover { background-color: #005bb5; }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(5px); }
-            to { opacity: 1; transform: translateY(0); }
+
+        /* Режим во весь экран внутри приложения */
+        body.chat-expanded .sidebar {
+            display: none;
         }
+
         @media (max-width: 650px) {
-            .sidebar { width: 160px; }
-            .message { max-width: 88%; }
+            .sidebar { width: 145px; min-width: 120px; }
             .memory-badge { display: none; }
+            .message { max-width: 88%; }
         }
     </style>
 </head>
 <body>
 
-<div class="sidebar">
-    <button class="new-chat-btn" type="button" onclick="createNewChat()">+ Новый чат</button>
-    <div class="chat-list" id="chat-list"></div>
-</div>
-
-<div class="main-chat">
-    <div class="chat-header">
-        <span id="current-chat-title">🤖 Новый чат</span>
-        <div class="header-right">
-            <span class="memory-badge" id="memory-status">Память чата: 0 сообщ.</span>
-            <button class="fullscreen-btn" type="button" id="fullscreen-btn" onclick="toggleFullScreen()">⛶ На весь экран</button>
-        </div>
+<div class="app-layout">
+    <div class="sidebar">
+        <button class="new-chat-btn" type="button" onclick="createNewChat()">+ Новый чат</button>
+        <div class="chat-list" id="chat-list"></div>
     </div>
-    <div class="chat-box" id="chat-box"></div>
-    <div class="input-area">
-        <input type="text" id="user-input" placeholder="Напиши сообщение..." onkeypress="handleKeyPress(event)">
-        <button class="send-btn" type="button" onclick="sendMessage()">Отправить</button>
+
+    <div class="main-chat">
+        <div class="chat-header">
+            <span id="current-chat-title">🤖 Новый чат</span>
+            <div class="header-right">
+                <span class="memory-badge" id="memory-status">Память чата: 0 сообщ.</span>
+                <button class="fullscreen-btn" type="button" id="fullscreen-btn" onclick="toggleFullScreen()">⛶ На весь экран</button>
+            </div>
+        </div>
+        <div class="chat-box" id="chat-box"></div>
+        <div class="input-area">
+            <input type="text" id="user-input" placeholder="Напиши сообщение..." onkeydown="handleKeyPress(event)">
+            <button class="send-btn" type="button" onclick="sendMessage()">Отправить</button>
+        </div>
     </div>
 </div>
 
@@ -264,32 +294,22 @@
     ];
 
     // =========================================================================
-    // ⛶ ПОЛНОЭКРАННЫЙ РЕЖИМ
+    // ⛶ НА ВЕСЬ ЭКРАН (СКРЫВАЕТ БОКОВУЮ ПАНЕЛЬ ЧАТОВ)
     // =========================================================================
     function toggleFullScreen() {
-        try {
-            if (!document.fullscreenElement) {
-                if (document.documentElement.requestFullscreen) {
-                    document.documentElement.requestFullscreen();
-                }
-            } else if (document.exitFullscreen) {
-                document.exitFullscreen();
-            }
-        } catch (err) {
-            console.warn("Полноэкранный режим недоступен в этом окне:", err);
+        document.body.classList.toggle("chat-expanded");
+        const btn = document.getElementById("fullscreen-btn");
+        if (document.body.classList.contains("chat-expanded")) {
+            btn.innerText = "✕ Обычный вид";
+        } else {
+            btn.innerText = "⛶ На весь экран";
         }
     }
 
-    document.addEventListener("fullscreenchange", () => {
-        const btn = document.getElementById("fullscreen-btn");
-        if (!btn) return;
-        btn.innerText = document.fullscreenElement ? "✕ Выйти" : "⛶ На весь экран";
-    });
-
     // =========================================================================
-    // 💾 ХРАНЕНИЕ ЧАТОВ И ПАМЯТЬ (С ЗАЩИТОЙ, ЕСЛИ ПАМЯТЬ БРАУЗЕРА ЗАБЛОКИРОВАНА)
+    // 💾 ХРАНЕНИЕ ЧАТОВ И ПАМЯТЬ
     // =========================================================================
-    const STORAGE_KEY = "my_custom_ai_chats_v2";
+    const STORAGE_KEY = "my_custom_ai_chats_v3";
     let memoryFallback = null;
 
     function readStorage() {
@@ -470,7 +490,7 @@
             chat.messages.push({ text: reply.text, sender: "bot", image: reply.image });
             saveState();
             renderAll();
-        }, 350);
+        }, 300);
     }
 
     // =========================================================================
