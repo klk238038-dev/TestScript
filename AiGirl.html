@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мой ИИ — Чаты и Память</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #121212;
+            color: #ffffff;
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+        /* Боковая панель с чатами */
+        .sidebar {
+            width: 260px;
+            background-color: #191919;
+            border-right: 1px solid #2e2e2e;
+            display: flex;
+            flex-direction: column;
+            padding: 12px;
+            gap: 10px;
+        }
+        .new-chat-btn {
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            background-color: #0078ff;
+            color: #fff;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .new-chat-btn:hover { background-color: #005bb5; }
+        .chat-list {
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .chat-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background-color: #242424;
+            cursor: pointer;
+            font-size: 14px;
+            gap: 8px;
+        }
+        .chat-item:hover { background-color: #2f2f2f; }
+        .chat-item.active {
+            background-color: #364fc7;
+            font-weight: bold;
+        }
+        .chat-title {
+            flex: 1;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .delete-chat-btn {
+            background: transparent;
+            border: none;
+            color: #bbb;
+            cursor: pointer;
+            font-size: 14px;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+        .delete-chat-btn:hover {
+            background-color: rgba(255, 80, 80, 0.25);
+            color: #ff6b6b;
+        }
+
+        /* Основное окно чата */
+        .main-chat {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: #1e1e1e;
+            height: 100vh;
+        }
+        .chat-header {
+            background-color: #262626;
+            padding: 15px 20px;
+            font-size: 17px;
+            font-weight: bold;
+            border-bottom: 1px solid #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .memory-badge {
+            font-size: 12px;
+            font-weight: normal;
+            color: #9be7a0;
+            background-color: rgba(155, 231, 160, 0.12);
+            padding: 4px 10px;
+            border-radius: 999px;
+        }
+        .chat-box {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .message {
+            max-width: 72%;
+            padding: 12px 16px;
+            border-radius: 15px;
+            line-height: 1.45;
+            word-wrap: break-word;
+            animation: fadeIn 0.2s ease-in-out;
+        }
+        .message img {
+            max-width: 100%;
+            border-radius: 10px;
+            margin-top: 8px;
+            display: block;
+        }
+        .user-message {
+            background-color: #0078ff;
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 3px;
+        }
+        .bot-message {
+            background-color: #2f2f2f;
+            color: #e6e6e6;
+            align-self: flex-start;
+            border-bottom-left-radius: 3px;
+        }
+        .input-area {
+            display: flex;
+            padding: 15px;
+            background-color: #262626;
+            border-top: 1px solid #333;
+            gap: 10px;
+        }
+        input {
+            flex: 1;
+            padding: 12px 14px;
+            border: none;
+            border-radius: 8px;
+            background-color: #383838;
+            color: white;
+            font-size: 15px;
+            outline: none;
+        }
+        .send-btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            background-color: #0078ff;
+            color: white;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .send-btn:hover { background-color: #005bb5; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @media (max-width: 650px) {
+            .sidebar { width: 160px; }
+            .message { max-width: 88%; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <button class="new-chat-btn" onclick="createNewChat()">+ Новый чат</button>
+    <div class="chat-list" id="chat-list"></div>
+</div>
+
+<div class="main-chat">
+    <div class="chat-header">
+        <span id="current-chat-title">🤖 Новый чат</span>
+        <span class="memory-badge" id="memory-status">Память чата: 0 сообщ.</span>
+    </div>
+    <div class="chat-box" id="chat-box"></div>
+    <div class="input-area">
+        <input type="text" id="user-input" placeholder="Напиши сообщение..." onkeypress="handleKeyPress(event)">
+        <button class="send-btn" onclick="sendMessage()">Отправить</button>
+    </div>
+</div>
+
+<script>
+    // =========================================================================
+    // 🧠 ВОЛШЕБНАЯ КОРОБОЧКА С КАРТОЧКАМИ (ВОПРОС — ОТВЕТ)
+    // =========================================================================
+    // В answers можно использовать {name} — бот подставит твоё имя, если ты его сказал!
+    const knowledgeBase = [
+        {
+            keywords: ["привет", "здравствуй", "ку", "хай"],
+            answers: [
+                "Привет{name}! Чем могу помочь?",
+                "Здравствуй{name}! Рад тебя видеть!"
+            ]
+        },
+        {
+            keywords: ["как дела", "как ты"],
+            answers: [
+                "У меня всё супер{name}! Помню всё, что мы тут писали.",
+                "Отлично! Сижу в браузере и жду твоих сообщений."
+            ]
+        },
+        {
+            keywords: ["покажи кота", "котик", "кот"],
+            answers: ["Вот твой котик{name}:"],
+            image: "https://cataas.com/cat"
+        },
+        {
+            keywords: ["пока", "до свидания"],
+            answers: [
+                "Пока{name}! Возвращайся в этот чат или создай новый.",
+                "До встречи{name}!"
+            ]
+        }
+    ];
+
+    const fallbackAnswers = [
+        "Я пока не знаю такого слова. Добавь его в knowledgeBase!",
+        "Хм, интересная фраза. Можешь научить меня отвечать на неё в коде."
+    ];
+
+    // =========================================================================
+    // 💾 ХРАНЕНИЕ ЧАТОВ И ПАМЯТЬ
+    // =========================================================================
+    const STORAGE_KEY = "my_custom_ai_chats_v1";
+    let state = loadState();
+
+    function createEmptyChat(title = "Новый чат") {
+        return {
+            id: "chat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+            title: title,
+            userName: null,
+            messages: [
+                {
+                    text: "Привет! Я помню сообщения в этом чате. Можешь сказать «меня зовут ...» или попросить «что я писал».",
+                    sender: "bot",
+                    image: null
+                }
+            ]
+        };
+    }
+
+    function loadState() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && Array.isArray(parsed.chats) && parsed.chats.length > 0) {
+                    return parsed;
+                }
+            }
+        } catch (e) {}
+        const firstChat = createEmptyChat("Чат 1");
+        return { activeChatId: firstChat.id, chats: [firstChat] };
+    }
+
+    function saveState() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function getActiveChat() {
+        return state.chats.find(c => c.id === state.activeChatId) || state.chats[0];
+    }
+
+    function createNewChat() {
+        const newChat = createEmptyChat("Чат " + (state.chats.length + 1));
+        state.chats.unshift(newChat);
+        state.activeChatId = newChat.id;
+        saveState();
+        renderAll();
+    }
+
+    function selectChat(chatId) {
+        state.activeChatId = chatId;
+        saveState();
+        renderAll();
+    }
+
+    function deleteChat(event, chatId) {
+        event.stopPropagation();
+        state.chats = state.chats.filter(c => c.id !== chatId);
+        if (state.chats.length === 0) {
+            const fallbackChat = createEmptyChat("Чат 1");
+            state.chats.push(fallbackChat);
+        }
+        if (!state.chats.some(c => c.id === state.activeChatId)) {
+            state.activeChatId = state.chats[0].id;
+        }
+        saveState();
+        renderAll();
+    }
+
+    // =========================================================================
+    // 🧠 ЛОГИКА ОТВЕТОВ С ПАМЯТЬЮ КОНТЕКСТА ЧАТА
+    // =========================================================================
+    function getBotResponse(userText, chat) {
+        const cleanText = userText.toLowerCase().trim();
+        const userHistory = chat.messages
+            .filter(m => m.sender === "user")
+            .map(m => m.text);
+
+        // 1. Запоминаем имя, если пользователь написал "меня зовут ..." или "я ..."
+        const nameMatch = userText.match(/(?:меня зовут|моё имя|я)\s+([а-яёa-z0-9_-]+)/i);
+        if (nameMatch && nameMatch[1]) {
+            const candidate = nameMatch[1].trim();
+            const stopWords = ["хочу", "буду", "думаю", "знаю", "не", "тут", "здесь", "спросить"];
+            if (!stopWords.includes(candidate.toLowerCase())) {
+                chat.userName = candidate;
+                return {
+                    text: `Запомнил! Теперь буду звать тебя ${chat.userName}.`,
+                    image: null
+                };
+            }
+        }
+
+        const nameSuffix = chat.userName ? `, ${chat.userName}` : "";
+
+        // 2. Вопросы о том, что бот помнит из этого чата
+        if (cleanText.includes("что я писал") || cleanText.includes("напомни мои сообщения") || cleanText.includes("что ты помнишь")) {
+            if (userHistory.length === 0) {
+                return { text: `Пока ты ничего не писал в этом чате${nameSuffix}.`, image: null };
+            }
+            const lastFew = userHistory.slice(-5).map((t, idx) => `${idx + 1}. «${t}»`).join("\n");
+            return {
+                text: `В этом чате ты уже написал (${userHistory.length} сообщ.). Вот последние:\n${lastFew}`,
+                image: null
+            };
+        }
+
+        // 3. Повтор прошлого сообщения пользователя
+        if (cleanText === "повтори" || cleanText === "повтори прошлое") {
+            const previousUserMsgs = userHistory.slice(0, -1);
+            if (previousUserMsgs.length > 0) {
+                const prev = previousUserMsgs[previousUserMsgs.length - 1];
+                return { text: `Ты писал: «${prev}»${nameSuffix}.`, image: null };
+            }
+            return { text: `До этого сообщения ты ещё ничего не писал${nameSuffix}.`, image: null };
+        }
+
+        // 4. Поиск по твоей базе знаний knowledgeBase
+        for (let i = 0; i < knowledgeBase.length; i++) {
+            const item = knowledgeBase[i];
+            for (let j = 0; j < item.keywords.length; j++) {
+                if (cleanText.includes(item.keywords[j].toLowerCase())) {
+                    const randomIndex = Math.floor(Math.random() * item.answers.length);
+                    const rawAnswer = item.answers[randomIndex].replace("{name}", nameSuffix);
+                    return {
+                        text: rawAnswer,
+                        image: item.image || null
+                    };
+                }
+            }
+        }
+
+        // 5. Если совпадений нет — можем иногда упомянуть прошлую тему из чата
+        if (userHistory.length > 1 && Math.random() < 0.35) {
+            const earlierMsg = userHistory[Math.max(0, userHistory.length - 2)];
+            return {
+                text: `Не нашёл точного ответа на это${nameSuffix}. Кстати, до этого ты писал: «${earlierMsg}». Хочешь продолжить про это?`,
+                image: null
+            };
+        }
+
+        const randomFallback = Math.floor(Math.random() * fallbackAnswers.length);
+        return {
+            text: fallbackAnswers[randomFallback].replace("{name}", nameSuffix),
+            image: null
+        };
+    }
+
+    function sendMessage() {
+        const inputField = document.getElementById("user-input");
+        const text = inputField.value.trim();
+        if (text === "") return;
+
+        const chat = getActiveChat();
+
+        // Если название чата ещё стандартное — даём ему название по первому сообщению
+        const userMsgCount = chat.messages.filter(m => m.sender === "user").length;
+        if (userMsgCount === 0) {
+            chat.title = text.length > 26 ? text.slice(0, 26) + "..." : text;
+        }
+
+        chat.messages.push({ text: text, sender: "user", image: null });
+        inputField.value = "";
+        saveState();
+        renderAll();
+
+        setTimeout(() => {
+            const reply = getBotResponse(text, chat);
+            chat.messages.push({ text: reply.text, sender: "bot", image: reply.image });
+            saveState();
+            renderAll();
+        }, 350);
+    }
+
+    // =========================================================================
+    // 🖥️ ОТРИСОВКА ИНТЕРФЕЙСА
+    // =========================================================================
+    function renderChatList() {
+        const listEl = document.getElementById("chat-list");
+        listEl.innerHTML = "";
+
+        state.chats.forEach(chat => {
+            const item = document.createElement("div");
+            item.className = "chat-item" + (chat.id === state.activeChatId ? " active" : "");
+            item.onclick = () => selectChat(chat.id);
+
+            const titleSpan = document.createElement("span");
+            titleSpan.className = "chat-title";
+            titleSpan.innerText = "💬 " + chat.title;
+
+            const delBtn = document.createElement("button");
+            delBtn.className = "delete-chat-btn";
+            delBtn.title = "Удалить чат";
+            delBtn.innerText = "✕";
+            delBtn.onclick = (e) => deleteChat(e, chat.id);
+
+            item.appendChild(titleSpan);
+            item.appendChild(delBtn);
+            listEl.appendChild(item);
+        });
+    }
+
+    function renderActiveChat() {
+        const chat = getActiveChat();
+        document.getElementById("current-chat-title").innerText = "🤖 " + chat.title;
+        const nameInfo = chat.userName ? ` • Имя: ${chat.userName}` : "";
+        document.getElementById("memory-status").innerText = `Память чата: ${chat.messages.length} сообщ.${nameInfo}`;
+
+        const chatBox = document.getElementById("chat-box");
+        chatBox.innerHTML = "";
+
+        chat.messages.forEach(msg => {
+            const msgDiv = document.createElement("div");
+            msgDiv.className = "message " + (msg.sender === "user" ? "user-message" : "bot-message");
+
+            if (msg.text) {
+                const textNode = document.createElement("div");
+                textNode.innerText = msg.text;
+                textNode.style.whiteSpace = "pre-line";
+                msgDiv.appendChild(textNode);
+            }
+
+            if (msg.image) {
+                const img = document.createElement("img");
+                img.src = msg.image;
+                img.onload = () => { chatBox.scrollTop = chatBox.scrollHeight; };
+                msgDiv.appendChild(img);
+            }
+
+            chatBox.appendChild(msgDiv);
+        });
+
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function renderAll() {
+        renderChatList();
+        renderActiveChat();
+    }
+
+    function handleKeyPress(event) {
+        if (event.key === "Enter") {
+            sendMessage();
+        }
+    }
+
+    renderAll();
+</script>
+
+</body>
+</html>
