@@ -2,7 +2,9 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Мой ИИ — Чаты и Память</title>
     <style>
         * { box-sizing: border-box; }
@@ -10,7 +12,7 @@
             margin: 0;
             padding: 0;
             width: 100%;
-            height: 100%;
+            height: 100dvh;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             background-color: #121212;
             color: #ffffff;
@@ -187,6 +189,7 @@
         .input-area {
             display: flex;
             padding: 12px 14px;
+            padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
             background-color: #262626;
             border-top: 1px solid #333;
             gap: 10px;
@@ -294,22 +297,78 @@
     ];
 
     // =========================================================================
-    // ⛶ НА ВЕСЬ ЭКРАН (СКРЫВАЕТ БОКОВУЮ ПАНЕЛЬ ЧАТОВ)
+    // ⛶ ПОЛНОЭКРАННЫЙ РЕЖИМ (БРАУЗЕР + СКРЫТИЕ БОКОВОЙ ПАНЕЛИ)
     // =========================================================================
-    function toggleFullScreen() {
-        document.body.classList.toggle("chat-expanded");
-        const btn = document.getElementById("fullscreen-btn");
-        if (document.body.classList.contains("chat-expanded")) {
-            btn.innerText = "✕ Обычный вид";
-        } else {
-            btn.innerText = "⛶ На весь экран";
-        }
+    function isFullScreenActive() {
+        return Boolean(
+            document.fullscreenElement ||
+            document.webkitFullscreenElement ||
+            document.body.classList.contains("chat-expanded")
+        );
     }
+
+    function updateFullScreenButton() {
+        const btn = document.getElementById("fullscreen-btn");
+        if (!btn) return;
+        const active = Boolean(
+            document.fullscreenElement ||
+            document.webkitFullscreenElement ||
+            document.body.classList.contains("chat-expanded")
+        );
+        btn.innerText = active ? "✕ Выйти" : "⛶ На весь экран";
+    }
+
+    async function toggleFullScreen() {
+        const hasNativeFs = Boolean(
+            document.fullscreenElement || document.webkitFullscreenElement
+        );
+        const hasExpandedClass = document.body.classList.contains("chat-expanded");
+
+        if (hasNativeFs || hasExpandedClass) {
+            document.body.classList.remove("chat-expanded");
+            try {
+                if (document.fullscreenElement && document.exitFullscreen) {
+                    await document.exitFullscreen();
+                } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+                    document.webkitExitFullscreen();
+                }
+            } catch (e) {}
+            updateFullScreenButton();
+            return;
+        }
+
+        document.body.classList.add("chat-expanded");
+        const target = document.documentElement;
+        try {
+            if (target.requestFullscreen) {
+                await target.requestFullscreen();
+            } else if (target.webkitRequestFullscreen) {
+                target.webkitRequestFullscreen();
+            }
+        } catch (e) {
+            // Если браузер/веб-вью запретил системный полный экран, оставляем расширенный вид чата
+        }
+        updateFullScreenButton();
+    }
+
+    document.addEventListener("fullscreenchange", () => {
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            document.body.classList.remove("chat-expanded");
+        }
+        updateFullScreenButton();
+    });
+
+    document.addEventListener("webkitfullscreenchange", () => {
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+            document.body.classList.remove("chat-expanded");
+        }
+        updateFullScreenButton();
+    });
 
     // =========================================================================
     // 💾 ХРАНЕНИЕ ЧАТОВ И ПАМЯТЬ
     // =========================================================================
-    const STORAGE_KEY = "my_custom_ai_chats_v3";
+    const STORAGE_KEY = "my_custom_ai_chats_v4";
     let memoryFallback = null;
 
     function readStorage() {
@@ -563,6 +622,7 @@
     function renderAll() {
         renderChatList();
         renderActiveChat();
+        updateFullScreenButton();
     }
 
     function handleKeyPress(event) {
