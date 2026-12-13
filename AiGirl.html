@@ -12,6 +12,7 @@
             color: #ffffff;
             margin: 0;
             height: 100vh;
+            width: 100vw;
             display: flex;
             overflow: hidden;
         }
@@ -90,21 +91,41 @@
         }
         .chat-header {
             background-color: #262626;
-            padding: 15px 20px;
+            padding: 12px 20px;
             font-size: 17px;
             font-weight: bold;
             border-bottom: 1px solid #333;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 10px;
+        }
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
         .memory-badge {
             font-size: 12px;
             font-weight: normal;
             color: #9be7a0;
             background-color: rgba(155, 231, 160, 0.12);
-            padding: 4px 10px;
+            padding: 5px 10px;
             border-radius: 999px;
+        }
+        /* Кнопка полного экрана */
+        .fullscreen-btn {
+            background-color: #363636;
+            color: #ffffff;
+            border: 1px solid #4a4a4a;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .fullscreen-btn:hover {
+            background-color: #484848;
         }
         .chat-box {
             flex: 1;
@@ -188,7 +209,10 @@
 <div class="main-chat">
     <div class="chat-header">
         <span id="current-chat-title">🤖 Новый чат</span>
-        <span class="memory-badge" id="memory-status">Память чата: 0 сообщ.</span>
+        <div class="header-right">
+            <span class="memory-badge" id="memory-status">Память чата: 0 сообщ.</span>
+            <button class="fullscreen-btn" id="fullscreen-btn" onclick="toggleFullScreen()">⛶ На весь экран</button>
+        </div>
     </div>
     <div class="chat-box" id="chat-box"></div>
     <div class="input-area">
@@ -201,7 +225,6 @@
     // =========================================================================
     // 🧠 ВОЛШЕБНАЯ КОРОБОЧКА С КАРТОЧКАМИ (ВОПРОС — ОТВЕТ)
     // =========================================================================
-    // В answers можно использовать {name} — бот подставит твоё имя, если ты его сказал!
     const knowledgeBase = [
         {
             keywords: ["привет", "здравствуй", "ку", "хай"],
@@ -235,6 +258,28 @@
         "Я пока не знаю такого слова. Добавь его в knowledgeBase!",
         "Хм, интересная фраза. Можешь научить меня отвечать на неё в коде."
     ];
+
+    // =========================================================================
+    // ⛶ ПОЛНОЭКРАННЫЙ РЕЖИМ
+    // =========================================================================
+    function toggleFullScreen() {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+            if (document.exitFullscreen) {
+                document.exitFullscreen();
+            }
+        }
+    }
+
+    document.addEventListener("fullscreenchange", () => {
+        const btn = document.getElementById("fullscreen-btn");
+        if (document.fullscreenElement) {
+            btn.innerText = "✕ Выйти";
+        } else {
+            btn.innerText = "⛶ На весь экран";
+        }
+    });
 
     // =========================================================================
     // 💾 ХРАНЕНИЕ ЧАТОВ И ПАМЯТЬ
@@ -316,7 +361,6 @@
             .filter(m => m.sender === "user")
             .map(m => m.text);
 
-        // 1. Запоминаем имя, если пользователь написал "меня зовут ..." или "я ..."
         const nameMatch = userText.match(/(?:меня зовут|моё имя|я)\s+([а-яёa-z0-9_-]+)/i);
         if (nameMatch && nameMatch[1]) {
             const candidate = nameMatch[1].trim();
@@ -332,7 +376,6 @@
 
         const nameSuffix = chat.userName ? `, ${chat.userName}` : "";
 
-        // 2. Вопросы о том, что бот помнит из этого чата
         if (cleanText.includes("что я писал") || cleanText.includes("напомни мои сообщения") || cleanText.includes("что ты помнишь")) {
             if (userHistory.length === 0) {
                 return { text: `Пока ты ничего не писал в этом чате${nameSuffix}.`, image: null };
@@ -344,7 +387,6 @@
             };
         }
 
-        // 3. Повтор прошлого сообщения пользователя
         if (cleanText === "повтори" || cleanText === "повтори прошлое") {
             const previousUserMsgs = userHistory.slice(0, -1);
             if (previousUserMsgs.length > 0) {
@@ -354,7 +396,6 @@
             return { text: `До этого сообщения ты ещё ничего не писал${nameSuffix}.`, image: null };
         }
 
-        // 4. Поиск по твоей базе знаний knowledgeBase
         for (let i = 0; i < knowledgeBase.length; i++) {
             const item = knowledgeBase[i];
             for (let j = 0; j < item.keywords.length; j++) {
@@ -369,7 +410,6 @@
             }
         }
 
-        // 5. Если совпадений нет — можем иногда упомянуть прошлую тему из чата
         if (userHistory.length > 1 && Math.random() < 0.35) {
             const earlierMsg = userHistory[Math.max(0, userHistory.length - 2)];
             return {
@@ -392,7 +432,6 @@
 
         const chat = getActiveChat();
 
-        // Если название чата ещё стандартное — даём ему название по первому сообщению
         const userMsgCount = chat.messages.filter(m => m.sender === "user").length;
         if (userMsgCount === 0) {
             chat.title = text.length > 26 ? text.slice(0, 26) + "..." : text;
