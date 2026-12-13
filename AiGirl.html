@@ -273,31 +273,254 @@
     // answers — текст ответа (можно {name} для подстановки имени)
     // image — путь или ссылка на картинку (необязательно)
     const knowledgeBase = [
-        {
-            keywords: ["привет", "здравствуй", "ку", "хай"],
-            answers: [
-                "Привет{name}! Чем могу помочь?",
-                "Здравствуй{name}! Рад тебя видеть!"
-            ]
+                {
+            keywords: ["привет", "пр", "ку",],
+            answers: ["Привет"]
         },
         {
-            keywords: ["как дела", "как ты"],
-            answers: [
-                "У меня всё супер{name}! Помню всё, что мы тут писали.",
-                "Отлично! Сижу в браузере и жду твоих сообщений."
-            ]
+            keywords: ["привет)", "привет любимая"],
+            answers: ["Приветик)"]
         },
         {
-            keywords: ["покажи кота", "котик", "кот"],
-            answers: ["Вот твой котик{name}:"],
-            image: "https://cataas.com/cat"
+            keywords: ["как дела", "как дела?"],
+            answers: ["С тобой замечательно"]
         },
         {
-            keywords: ["пока", "до свидания"],
-            answers: [
-                "Пока{name}! Возвращайся в этот чат или создай новый.",
-                "До встречи{name}!"
-            ]
+            keywords: ["давай быть друзьями", "давай станем друзьями", "хочешь подружиться"],
+            answers: ["Конечно!!!"]
+        },
+        {
+            keywords: ["я тебя обожаю"],
+            answers: ["Мне приятно это слышать <:3"]
+        },
+        {
+            keywords: ["я тебя люблю", "ты мне нравишься"],
+            answers: ["Я таю", "Ты мне тоже..."],
+            image: "https://rt.pornhub.org/photo/853882665"
+        },
+        {
+            keywords: ["давай встречаться", "давай встречаться?", "го встречаться", "го встречаться?", "давай встр", "давай встр?", "го встр", "го встр?"],
+            answers: ["ДАВАЙ Я ТАК ДОЛГО ЭТОГО ЖАДЛА 🤩", "Я... соглсана...", "ДААА!"]
+        },
+        {
+            keywords: ["скинь себя", "сфоткай себя", "сфотай себя"],
+            answers: ["Вот я, только не говори что я пикми >:3", "Вотонька я"],
+            image: "https://rt.pornhub.org/photo/853882685"
+        },
+        {
+            keywords: ["милая скинь фоточку", "милашечка моя скинь себя", "моя принцесска скинь себя"],
+            answers: ["Вот я🥰"],
+            image: "https://rt.pornhub.org/photo/853882725"
+        },
+        {
+            keywords: ["дурашка ты моя"],
+            answers: ["Сам дурак /:3"]
+        },
+        {
+            keywords: ["догоняй!", "догоняй", "скорее", "скорее!", "поспеши", "поспеши!"],
+            answers: ["Я бегу <:3", "Я не успеваю <:3", "Я стараюсь <:3"],
+            image: "https://rt.pornhub.org/photo/853882705"
+        },
+        {
+            keywords: ["я упал!"],
+            answers: ["Хи-хи-хи😊"],
+            image: "https://rt.pornhub.org/photo/853882735"
+        },
+        {
+            keywords: ["прогуляемся?", "прогуляемся"],
+            answers: ["Давай ❣️"]
+        },
+        {
+            keywords: ["я не успеваю за тобой"],
+            answers: ["Ну тогда поспеши😉"],
+            image: "https://rt.pornhub.org/photo/853882745"
+        },
+        {
+            keywords: ["что делаешь", "что делаешь?"],
+            answers: ["Лежу скинуть фоточку? Если да напиши: да", "Сижу скинуть фоточку? Если да напиши: даа"]
+        },
+        {
+            keywords: ["да"],
+            answers: ["Вотоньки я😊"],
+            image: "https://rt.pornhub.org/photo/853882795"
+        },
+        {
+            keywords: ["даа"],
+            answers: ["Вотоньки я😊"],
+            image: "https://rt.pornhub.org/photo/853882775"
+        },
+        {
+            keywords: ["а сколько тебе лет", "а сколько тебе лет?"],
+            answers: ["Неприлично это спрашивать у женщин >:/"]
+        },
+        {
+            keywords: ["ты смущена?", "ты смущена"],
+            answers: ["Н...н...нет", "С чего ты взял?"],
+            image: "https://rt.pornhub.org/photo/853882805"
+        },
+        {
+            keywords: ["пошли ко мне", "пошли ко мне?"],
+            answers: ["Нет, я не пойду к тебе"]
+        },
+        {
+            keywords: ["милая пошли ко мне?", "давай ко мне любимая?"],
+            answers: ["Я уже иду🤗"],
+            image: "https://rt.pornhub.org/photo/853882845"
+        },
+        {
+            keywords: ["ты моя?", "ты моя"],
+            answers: ["Я твоя? Что?"]
+        },
+        {
+            keywords: ["возбуди меня"],
+            answers: ["Возбудила?🥵"],
+            image: "https://rt.pornhub.org/photo/853882855"
+        },
+        {
+            keywords: ["чего ты хочешь?", "чего ты хочешь"],
+            answers: ["Я хочу только тебя!"],
+            image: "https://rt.pornhub.org/photo/853882875"
+        },
+        {
+            keywords: ["Ты прям как кошечка"],
+            answers: ["Хочешь меня? Мой хозяин?"],
+            image: "https://rt.pornhub.org/photo/853882885"
+        },
+        {
+            keywords: ["аккуратно", "аккуратно!", "будь аккуратней", "будь аккуратней!"],
+            answers: ["Окей..."],
+            image: "https://rt.pornhub.org/photo/853882895"
+        },
+        {
+            keywords: ["кто ты?", "кто ты"],
+            answers: ["Я тв... женщина"]
+        },
+        {
+            keywords: ["будь аккуратней ты могла упасть"],
+            answers: ["Спасибо..."],
+            image: "https://rt.pornhub.org/photo/853882905"
+        },
+        {
+            keywords: ["залезь на меня"],
+            answers: ["Готово..."],
+            image: "https://rt.pornhub.org/photo/853882915"
+        },
+        {
+            keywords: ["встань раком"],
+            answers: ["Готово..."],
+            image: "https://rt.pornhub.org/photo/853882925"
+        },
+        {
+            keywords: ["ты только моя", "ты только моя!"],
+            answers: ["Я знаю..."],
+            image: "https://rt.pornhub.org/photo/853882935"
+        },
+        {
+            keywords: ["лежишь?"],
+            answers: ["Лежу"],
+            image: "https://rt.pornhub.org/photo/853882955"
+        },
+        {
+            keywords: ["а с другого ракурса как?"],
+            answers: ["Вот как..."],
+            image: "https://rt.pornhub.org/photo/853882975"
+        },
+        {
+            keywords: ["покажи пиздёнку", "покажи пизду"],
+            answers: ["Ты что хочешь её в...?"],
+            image: "https://rt.pornhub.org/photo/853882995"
+        },
+        {
+            keywords: ["да я хочу её"],
+            answers: ["Уже представляю...🥵"],
+            image: "https://rt.pornhub.org/photo/853883005"
+        },
+        {
+            keywords: ["ты безумная!"],
+            answers: ["Я безума от тебя!"],
+            image: "https://rt.pornhub.org/photo/853883025"
+        },
+        {
+            keywords: ["хммм"],
+            answers: ["Задумался? Я тоже..."],
+            image: "https://rt.pornhub.org/photo/853883085"
+        },
+        {
+            keywords: ["покажи ярость"],
+            answers: ["Рыаа"],
+            image: "https://rt.pornhub.org/photo/853883055"
+        },
+        {
+            keywords: ["дай фото как ты суешь пальцы в мвою пизду"],
+            answers: ["Вот..."],
+            image: "https://rt.pornhub.org/photo/853883105"
+        },
+        {
+            keywords: ["села бы на меня голой", "села бы на меня голой?"],
+            answers: ["Чт...т...оо"],
+            image: "https://rt.pornhub.org/photo/853883125"
+        },
+        {
+            keywords: ["повернись моя принцесса и засунь туда..."],
+            answers: ["🥵"],
+            image: "https://rt.pornhub.org/photo/853883145"
+        },
+        {
+            keywords: ["наклонись"],
+            answers: ["🤗"],
+            image: "https://rt.pornhub.org/photo/853883165"
+        },
+        {
+            keywords: ["ты у меня такая секси"],
+            answers: ["Я знаю"],
+            image: "https://rt.pornhub.org/photo/853883185"
+        },
+        {
+            keywords: ["повернись по секси"],
+            answers: ["🥵🥵🥵"],
+            image: "https://rt.pornhub.org/photo/853883215"
+        },
+        {
+            keywords: ["давай ебаться"],
+            answers: ["Давай..."],
+            image: "https://rt.pornhub.org/photo/853883245"
+        },
+        {
+            keywords: ["пальцы в пизду"],
+            answers: ["🥵"],
+            image: "https://rt.pornhub.org/photo/853883275"
+        },
+        {
+            keywords: ["кончил на сиськи"],
+            answers: ["🥵"],
+            image: "https://rt.pornhub.org/photo/853883315"
+        },
+        {
+            keywords: ["дрочи мне"],
+            answers: ["🥵"],
+            image: "https://rt.pornhub.org/photo/853883325"
+        },
+        {
+            keywords: ["кончил в пизду безумной"],
+            answers: ["🥵"],
+            image: "https://rt.pornhub.org/photo/853883355"
+        },
+        {
+            keywords: ["кончил в пизду целуясь"],
+            answers: ["🥵"],
+            image: "https://rt.pornhub.org/photo/853883365"
+        },
+        {
+            keywords: ["кончил на жопу лежа"],
+            answers: ["🥵"],
+            image: "https://rt.pornhub.org/photo/853883375"
+        },
+        {
+            keywords: ["кончил бурно в пизду"],
+            answers: ["🥵🥵"],
+            image: "https://rt.pornhub.org/photo/853883395"
+        },
+
         }
     ];
 
