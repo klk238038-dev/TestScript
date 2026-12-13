@@ -88,6 +88,7 @@
             flex-direction: column;
             background-color: #1e1e1e;
             height: 100vh;
+            min-width: 0;
         }
         .chat-header {
             background-color: #262626;
@@ -104,6 +105,7 @@
             display: flex;
             align-items: center;
             gap: 10px;
+            flex-shrink: 0;
         }
         .memory-badge {
             font-size: 12px;
@@ -113,7 +115,6 @@
             padding: 5px 10px;
             border-radius: 999px;
         }
-        /* Кнопка полного экрана */
         .fullscreen-btn {
             background-color: #363636;
             color: #ffffff;
@@ -145,6 +146,8 @@
         }
         .message img {
             max-width: 100%;
+            max-height: 320px;
+            object-fit: contain;
             border-radius: 10px;
             margin-top: 8px;
             display: block;
@@ -196,13 +199,14 @@
         @media (max-width: 650px) {
             .sidebar { width: 160px; }
             .message { max-width: 88%; }
+            .memory-badge { display: none; }
         }
     </style>
 </head>
 <body>
 
 <div class="sidebar">
-    <button class="new-chat-btn" onclick="createNewChat()">+ Новый чат</button>
+    <button class="new-chat-btn" type="button" onclick="createNewChat()">+ Новый чат</button>
     <div class="chat-list" id="chat-list"></div>
 </div>
 
@@ -211,13 +215,13 @@
         <span id="current-chat-title">🤖 Новый чат</span>
         <div class="header-right">
             <span class="memory-badge" id="memory-status">Память чата: 0 сообщ.</span>
-            <button class="fullscreen-btn" id="fullscreen-btn" onclick="toggleFullScreen()">⛶ На весь экран</button>
+            <button class="fullscreen-btn" type="button" id="fullscreen-btn" onclick="toggleFullScreen()">⛶ На весь экран</button>
         </div>
     </div>
     <div class="chat-box" id="chat-box"></div>
     <div class="input-area">
         <input type="text" id="user-input" placeholder="Напиши сообщение..." onkeypress="handleKeyPress(event)">
-        <button class="send-btn" onclick="sendMessage()">Отправить</button>
+        <button class="send-btn" type="button" onclick="sendMessage()">Отправить</button>
     </div>
 </div>
 
@@ -263,29 +267,46 @@
     // ⛶ ПОЛНОЭКРАННЫЙ РЕЖИМ
     // =========================================================================
     function toggleFullScreen() {
-        if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen().catch(() => {});
-        } else {
-            if (document.exitFullscreen) {
+        try {
+            if (!document.fullscreenElement) {
+                if (document.documentElement.requestFullscreen) {
+                    document.documentElement.requestFullscreen();
+                }
+            } else if (document.exitFullscreen) {
                 document.exitFullscreen();
             }
+        } catch (err) {
+            console.warn("Полноэкранный режим недоступен в этом окне:", err);
         }
     }
 
     document.addEventListener("fullscreenchange", () => {
         const btn = document.getElementById("fullscreen-btn");
-        if (document.fullscreenElement) {
-            btn.innerText = "✕ Выйти";
-        } else {
-            btn.innerText = "⛶ На весь экран";
-        }
+        if (!btn) return;
+        btn.innerText = document.fullscreenElement ? "✕ Выйти" : "⛶ На весь экран";
     });
 
     // =========================================================================
-    // 💾 ХРАНЕНИЕ ЧАТОВ И ПАМЯТЬ
+    // 💾 ХРАНЕНИЕ ЧАТОВ И ПАМЯТЬ (С ЗАЩИТОЙ, ЕСЛИ ПАМЯТЬ БРАУЗЕРА ЗАБЛОКИРОВАНА)
     // =========================================================================
-    const STORAGE_KEY = "my_custom_ai_chats_v1";
-    let state = loadState();
+    const STORAGE_KEY = "my_custom_ai_chats_v2";
+    let memoryFallback = null;
+
+    function readStorage() {
+        try {
+            return window.localStorage.getItem(STORAGE_KEY);
+        } catch (e) {
+            return memoryFallback;
+        }
+    }
+
+    function writeStorage(value) {
+        try {
+            window.localStorage.setItem(STORAGE_KEY, value);
+        } catch (e) {
+            memoryFallback = value;
+        }
+    }
 
     function createEmptyChat(title = "Новый чат") {
         return {
@@ -304,7 +325,7 @@
 
     function loadState() {
         try {
-            const raw = localStorage.getItem(STORAGE_KEY);
+            const raw = readStorage();
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (parsed && Array.isArray(parsed.chats) && parsed.chats.length > 0) {
@@ -316,8 +337,10 @@
         return { activeChatId: firstChat.id, chats: [firstChat] };
     }
 
+    let state = loadState();
+
     function saveState() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        writeStorage(JSON.stringify(state));
     }
 
     function getActiveChat() {
@@ -455,6 +478,7 @@
     // =========================================================================
     function renderChatList() {
         const listEl = document.getElementById("chat-list");
+        if (!listEl) return;
         listEl.innerHTML = "";
 
         state.chats.forEach(chat => {
@@ -467,6 +491,7 @@
             titleSpan.innerText = "💬 " + chat.title;
 
             const delBtn = document.createElement("button");
+            delBtn.type = "button";
             delBtn.className = "delete-chat-btn";
             delBtn.title = "Удалить чат";
             delBtn.innerText = "✕";
@@ -480,11 +505,15 @@
 
     function renderActiveChat() {
         const chat = getActiveChat();
-        document.getElementById("current-chat-title").innerText = "🤖 " + chat.title;
-        const nameInfo = chat.userName ? ` • Имя: ${chat.userName}` : "";
-        document.getElementById("memory-status").innerText = `Память чата: ${chat.messages.length} сообщ.${nameInfo}`;
-
+        const titleEl = document.getElementById("current-chat-title");
+        const statusEl = document.getElementById("memory-status");
         const chatBox = document.getElementById("chat-box");
+        if (!chat || !titleEl || !statusEl || !chatBox) return;
+
+        titleEl.innerText = "🤖 " + chat.title;
+        const nameInfo = chat.userName ? ` • Имя: ${chat.userName}` : "";
+        statusEl.innerText = `Память чата: ${chat.messages.length} сообщ.${nameInfo}`;
+
         chatBox.innerHTML = "";
 
         chat.messages.forEach(msg => {
