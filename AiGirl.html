@@ -3,8 +3,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Мой ИИ — Чаты и Память</title>
     <style>
         * { box-sizing: border-box; }
@@ -23,7 +21,6 @@
             width: 100%;
             height: 100%;
         }
-        /* Боковая панель с чатами */
         .sidebar {
             width: 240px;
             min-width: 170px;
@@ -92,8 +89,6 @@
             background-color: rgba(255, 80, 80, 0.25);
             color: #ff6b6b;
         }
-
-        /* Основное окно чата */
         .main-chat {
             flex: 1;
             min-width: 0;
@@ -101,6 +96,17 @@
             display: flex;
             flex-direction: column;
             background-color: #1e1e1e;
+        }
+        /* Принудительный фулл-экран поверх всего экрана страницы */
+        body.force-fullscreen .sidebar {
+            display: none;
+        }
+        body.force-fullscreen .main-chat {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            z-index: 9999;
         }
         .chat-header {
             background-color: #262626;
@@ -184,8 +190,6 @@
             align-self: flex-start;
             border-bottom-left-radius: 3px;
         }
-
-        /* Панель ввода — всегда видна внизу */
         .input-area {
             display: flex;
             padding: 12px 14px;
@@ -221,12 +225,6 @@
             flex-shrink: 0;
         }
         .send-btn:hover { background-color: #005bb5; }
-
-        /* Режим во весь экран внутри приложения */
-        body.chat-expanded .sidebar {
-            display: none;
-        }
-
         @media (max-width: 650px) {
             .sidebar { width: 145px; min-width: 120px; }
             .memory-badge { display: none; }
@@ -242,7 +240,7 @@
         <div class="chat-list" id="chat-list"></div>
     </div>
 
-    <div class="main-chat">
+    <div class="main-chat" id="main-chat">
         <div class="chat-header">
             <span id="current-chat-title">🤖 Новый чат</span>
             <div class="header-right">
@@ -259,9 +257,6 @@
 </div>
 
 <script>
-    // =========================================================================
-    // 🧠 ВОЛШЕБНАЯ КОРОБОЧКА С КАРТОЧКАМИ (ВОПРОС — ОТВЕТ)
-    // =========================================================================
     const knowledgeBase = [
         {
             keywords: ["привет", "здравствуй", "ку", "хай"],
@@ -296,36 +291,23 @@
         "Хм, интересная фраза. Можешь научить меня отвечать на неё в коде."
     ];
 
-    // =========================================================================
-    // ⛶ ПОЛНОЭКРАННЫЙ РЕЖИМ (БРАУЗЕР + СКРЫТИЕ БОКОВОЙ ПАНЕЛИ)
-    // =========================================================================
-    function isFullScreenActive() {
-        return Boolean(
-            document.fullscreenElement ||
-            document.webkitFullscreenElement ||
-            document.body.classList.contains("chat-expanded")
-        );
+    function getNativeFullscreenElement() {
+        return document.fullscreenElement || document.webkitFullscreenElement || null;
     }
 
-    function updateFullScreenButton() {
+    function syncFullscreenButton() {
         const btn = document.getElementById("fullscreen-btn");
         if (!btn) return;
-        const active = Boolean(
-            document.fullscreenElement ||
-            document.webkitFullscreenElement ||
-            document.body.classList.contains("chat-expanded")
-        );
+        const active = Boolean(getNativeFullscreenElement() || document.body.classList.contains("force-fullscreen"));
         btn.innerText = active ? "✕ Выйти" : "⛶ На весь экран";
     }
 
     async function toggleFullScreen() {
-        const hasNativeFs = Boolean(
-            document.fullscreenElement || document.webkitFullscreenElement
-        );
-        const hasExpandedClass = document.body.classList.contains("chat-expanded");
+        const nativeFs = getNativeFullscreenElement();
+        const forced = document.body.classList.contains("force-fullscreen");
 
-        if (hasNativeFs || hasExpandedClass) {
-            document.body.classList.remove("chat-expanded");
+        if (nativeFs || forced) {
+            document.body.classList.remove("force-fullscreen");
             try {
                 if (document.fullscreenElement && document.exitFullscreen) {
                     await document.exitFullscreen();
@@ -333,42 +315,39 @@
                     document.webkitExitFullscreen();
                 }
             } catch (e) {}
-            updateFullScreenButton();
+            syncFullscreenButton();
             return;
         }
 
-        document.body.classList.add("chat-expanded");
-        const target = document.documentElement;
+        document.body.classList.add("force-fullscreen");
+        const el = document.documentElement;
         try {
-            if (target.requestFullscreen) {
-                await target.requestFullscreen();
-            } else if (target.webkitRequestFullscreen) {
-                target.webkitRequestFullscreen();
+            if (el.requestFullscreen) {
+                await el.requestFullscreen({ navigationUI: "hide" });
+            } else if (el.webkitRequestFullscreen) {
+                el.webkitRequestFullscreen();
             }
         } catch (e) {
-            // Если браузер/веб-вью запретил системный полный экран, оставляем расширенный вид чата
+            // Если оболочка не даёт системный фулл-экран, остаётся растянутый на весь экран чат
         }
-        updateFullScreenButton();
+        syncFullscreenButton();
     }
 
     document.addEventListener("fullscreenchange", () => {
-        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-            document.body.classList.remove("chat-expanded");
+        if (!getNativeFullscreenElement()) {
+            document.body.classList.remove("force-fullscreen");
         }
-        updateFullScreenButton();
+        syncFullscreenButton();
     });
 
     document.addEventListener("webkitfullscreenchange", () => {
-        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-            document.body.classList.remove("chat-expanded");
+        if (!getNativeFullscreenElement()) {
+            document.body.classList.remove("force-fullscreen");
         }
-        updateFullScreenButton();
+        syncFullscreenButton();
     });
 
-    // =========================================================================
-    // 💾 ХРАНЕНИЕ ЧАТОВ И ПАМЯТЬ
-    // =========================================================================
-    const STORAGE_KEY = "my_custom_ai_chats_v4";
+    const STORAGE_KEY = "my_custom_ai_chats_v5";
     let memoryFallback = null;
 
     function readStorage() {
@@ -454,9 +433,6 @@
         renderAll();
     }
 
-    // =========================================================================
-    // 🧠 ЛОГИКА ОТВЕТОВ С ПАМЯТЬЮ КОНТЕКСТА ЧАТА
-    // =========================================================================
     function getBotResponse(userText, chat) {
         const cleanText = userText.toLowerCase().trim();
         const userHistory = chat.messages
@@ -552,9 +528,6 @@
         }, 300);
     }
 
-    // =========================================================================
-    // 🖥️ ОТРИСОВКА ИНТЕРФЕЙСА
-    // =========================================================================
     function renderChatList() {
         const listEl = document.getElementById("chat-list");
         if (!listEl) return;
@@ -622,7 +595,7 @@
     function renderAll() {
         renderChatList();
         renderActiveChat();
-        updateFullScreenButton();
+        syncFullscreenButton();
     }
 
     function handleKeyPress(event) {
