@@ -151,7 +151,10 @@ body{position:fixed;inset:0;width:100%}
 .lb #ws{display:block}.lbt{display:flex;gap:6px;margin-bottom:8px}.lbt button{flex:1;font-size:13px;padding:8px 6px;background:#555c80}.lbt button.on{background:linear-gradient(#4cc3ff,#1670d0)}
 .lbn{font-size:12px;margin:0 0 6px;text-align:center}.lbl{max-height:calc(var(--vvh) * .5 / var(--u));overflow-y:auto;background:#0004;border-radius:10px;padding:6px;-webkit-overflow-scrolling:touch}
 .lbr{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;font-size:15px}.lbr:nth-child(odd){background:#0002}.lbr b{width:52px}.lbr span{flex:1}.lbr i{font-style:normal;color:#ffd84a}.lbr.me{outline:3px solid #4ee878}
+#adov{position:fixed;inset:0;z-index:900;background:#000c;color:#fff;display:none;align-items:center;justify-content:center;font-size:22px;text-align:center}
+#ld{position:fixed;inset:0;z-index:950;background:#1b1f33;color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px}
 </style>
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
 </head>
 <body>
 <div id="hud">
@@ -173,9 +176,48 @@ body{position:fixed;inset:0;width:100%}
  <div class="body"><nav id="nv"></nav><div id="cards"></div></div>
 </div></div>
 <div id="chat"></div><div class="box" id="tut"><div id="tt"></div><button id="skip">Skip Tutorial</button></div>
+<div id="adov">Ad playing...</div><div id="ld">Loading...</div>
 <div id="rot"><div class="rph"></div><div class="rt1">Please rotate your device to landscape</div><div class="rt2">This game is played in horizontal orientation.</div><div class="rt1 rr">Пожалуйста, поверните устройство горизонтально</div><div class="rt2">Эта игра рассчитана на горизонтальное положение.</div></div>
 <script id="layout">
-var LY={kb:false,W:innerWidth,H:innerHeight};
+var CG=(function(){
+ var w=window,ready=false,env='',gp=false,initP=null;
+ var K=function(){return w.CrazyGames&&w.CrazyGames.SDK||null};
+ var live=function(){return !!(ready&&K()&&(env==='crazygames'||env==='local'))};
+ var safe=function(f){try{return f()}catch(e){try{console.warn('CG',e)}catch(_){}}};
+ function init(){
+  if(initP)return initP;
+  initP=new Promise(function(res){
+   var k=K();if(!k){res(false);return}
+   var t=setTimeout(function(){res(false)},3500);
+   try{Promise.resolve(k.init()).then(function(){env=k.environment;ready=true;clearTimeout(t);res(live())},function(){clearTimeout(t);res(false)})}catch(e){clearTimeout(t);res(false)}
+  });
+  return initP}
+ return{
+  init:init,live:live,env:function(){return env},
+  data:function(){return live()?K().data:null},
+  loadingStart:function(){if(live())safe(function(){K().game.loadingStart()})},
+  loadingStop:function(){if(live())safe(function(){K().game.loadingStop()})},
+  start:function(){if(gp||!live())return;gp=true;safe(function(){K().game.gameplayStart()})},
+  stop:function(){if(!gp)return;gp=false;if(live())safe(function(){K().game.gameplayStop()})},
+  happy:function(){if(live())safe(function(){var g=K().game;(g.happyTime||g.happytime).call(g)})},
+  rewarded:function(cb){
+   var fail=function(e){safe(function(){cb.adError(e)})};
+   if(!live()){fail({code:'unavailable',message:'Ads are not available here'});return}
+   try{K().ad.requestAd('rewarded',{
+    adStarted:function(){safe(function(){cb.adStarted()})},
+    adFinished:function(){safe(function(){cb.adFinished()})},
+    adError:function(e){fail(e)}})}catch(e){fail({code:'other',message:String(e&&e.message||e)})}}
+ }})();
+var ST=(function(){
+ var pend={},timer=0,ph=false;
+ function flush(){clearTimeout(timer);timer=0;var d=CG.data();if(!d){pend={};return}for(var k in pend){try{d.setItem(k,pend[k])}catch(e){}}pend={}}
+ return{
+  get:function(k){var d=CG.data(),v=null;if(d){try{v=d.getItem(k)}catch(e){}}if(v==null){try{v=localStorage.getItem(k)}catch(e){v=null}}return v==null?null:v},
+  set:function(k,v){v=String(v);try{localStorage.setItem(k,v)}catch(e){}if(CG.data()){pend[k]=v;if(document.hidden||ph)flush();else if(!timer)timer=setTimeout(flush,8000)}},
+  del:function(k){delete pend[k];try{localStorage.removeItem(k)}catch(e){}var d=CG.data();if(d){try{d.removeItem(k)}catch(e){}}},
+  flush:flush,pagehide:function(){ph=true;flush()}}})();
+addEventListener('pagehide',ST.pagehide);document.addEventListener('visibilitychange',function(){if(document.hidden)ST.flush()});
+var LY={kb:false,W:innerWidth,H:innerHeight,rot:false};
 (function(){
  const R=document.documentElement,B=document.body,vv=window.visualViewport,TOUCH=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
  const typing=e=>e&&e.tagName&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName);
@@ -188,16 +230,18 @@ var LY={kb:false,W:innerWidth,H:innerHeight};
  addEventListener('focusout',()=>setTimeout(()=>{if(!typing(document.activeElement))kbOn(false)},150));
  addEventListener('resize',measure);if(vv){vv.addEventListener('resize',vvars);vv.addEventListener('scroll',vvars)}
  addEventListener('orientationchange',()=>{if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();LY.kb=false;B.classList.remove('kb');setTimeout(()=>{measure();if(window.onresize)window.onresize()},350)});
+ const mq=matchMedia('(orientation:portrait) and (max-width:1200px)'),rt=()=>{LY.rot=TOUCH&&mq.matches};rt();if(mq.addEventListener)mq.addEventListener('change',rt);else if(mq.addListener)mq.addListener(rt);
+ addEventListener('keydown',e=>{if((e.key==' '||e.key=='ArrowUp'||e.key=='ArrowDown')&&!typing(e.target))e.preventDefault()});
  measure();
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
+<script type="text/plain" id="main-src">
 const $=id=>document.getElementById(id);
 // ===== language (English / Russian) =====
-let LANG='en';try{LANG=JSON.parse(localStorage.getItem('titanCfg')).lang==='ru'?'ru':'en'}catch(e){}
-const RU_X={'Leaderboard':'Таблица лидеров','LEADERBOARD':'ТАБЛИЦА ЛИДЕРОВ','TOP STRENGTH':'ТОП ПО СИЛЕ','TOP DURABILITY':'ТОП ПО ВЫНОСЛИВОСТИ','TOP REBIRTHS':'ТОП ПО ПЕРЕРОЖДЕНИЯМ','Players currently online in your room are ranked here.':'Здесь ранжируются игроки, которые сейчас онлайн в вашей комнате.','No players ranked yet.':'В рейтинге пока никого нет.',
+let LANG='en';try{LANG=JSON.parse(ST.get('titanCfg')).lang==='ru'?'ru':'en'}catch(e){}
+const RU_X={'Ad playing...':'Идёт реклама...','No ad available, try again later':'Реклама недоступна, попробуйте позже','Please disable your ad blocker to watch ads':'Отключите блокировщик рекламы, чтобы смотреть рекламу','Ads are available only on CrazyGames':'Реклама доступна только на CrazyGames','Uses internet (online service)':'Использует интернет (онлайн-сервис)','Leaderboard':'Таблица лидеров','LEADERBOARD':'ТАБЛИЦА ЛИДЕРОВ','TOP STRENGTH':'ТОП ПО СИЛЕ','TOP DURABILITY':'ТОП ПО ВЫНОСЛИВОСТИ','TOP REBIRTHS':'ТОП ПО ПЕРЕРОЖДЕНИЯМ','Players currently online in your room are ranked here.':'Здесь ранжируются игроки, которые сейчас онлайн в вашей комнате.','No players ranked yet.':'В рейтинге пока никого нет.',
 'Reset Progress':'Сбросить прогресс','Erase everything (asks to confirm)':'Стереть всё (нужно подтверждение)','WARNING! This will erase ALL your progress':'ВНИМАНИЕ! Это сотрёт ВЕСЬ ваш прогресс','Press again to confirm':'Нажмите ещё раз для подтверждения','Keep my progress':'Сохранить мой прогресс','Message...':'Сообщение...','Send':'Отправить','You':'Вы','Strength':'Сила','Durability':'Выносливость','Gold Bars':'Слитки','Coins':'Монеты','Rebirths':'Перерождения','Settings':'Настройки','Shop':'Магазин','Inventory':'Инвентарь','Trades':'Обмен','Jump':'Прыжок','Codes':'Коды','Equip Fists':'Взять кулаки','Remove Fists':'Убрать кулаки','Attack [F]':'Атака [F]','Use':'Использовать','Leave':'Выйти','Train Strength':'Качать силу','Train Durability':'Качать выносливость','Skip Tutorial':'Пропустить обучение','ADMIN':'АДМИН','SHOP':'МАГАЗИН','CLOTHES':'ОДЕЖДА','Rebirth':'Перерождение','Pets':'Питомцы','Pet Egg':'Яйцо питомца','Boss Door':'Дверь босса','Codes':'Коды',
 'WASD: Move':'WASD: движение','Space: Jump':'Пробел: прыжок','Drag mouse: Camera':'Мышь: камера','Wheel: Zoom':'Колесо: масштаб','Click or E: Strength':'Клик или E: сила','Q: Durability':'Q: выносливость','Safe Zone: Fighting Disabled':'Безопасная зона: бой отключён',
 'Trade your Strength and Durability for rewards!':'Обменяйте силу и выносливость на награды!','+1 Rebirth':'+1 перерождение','+10% Multiplier':'+10% к множителю','CONFIRM':'ПОДТВЕРДИТЬ',
@@ -218,7 +262,7 @@ const RU_X={'Leaderboard':'Таблица лидеров','LEADERBOARD':'ТАБ�
 'Enter code':'Введите код','Redeem':'Активировать','Each code works once':'Каждый код работает один раз','Invalid code':'Неверный код','Code already used':'Код уже использован','Admin enabled':'Админ включён',
 'Give':'Выдать','Send resources':'Отправить ресурсы','Self':'Себе','All Players':'Всем игрокам','Global chat message':'Сообщение в общий чат','Send Chat':'Отправить в чат','Russian is translated to English':'Русский переводится на английский','Admin Dumbbell':'Админ-гантель','Admin Ab Mat':'Админ-коврик','Weight KG':'Вес, кг','Required stat':'Нужный стат','Spawn':'Создать','Near the boss arena, max 8':'Возле арены боссов, максимум 8','Remove Last Gear':'Убрать последний снаряд','Remove All Gear':'Убрать все снаряды','Admin equipment':'Админ-снаряжение','Admin gear':'Админ-снаряд',
 'Trade pets with other players.':'Обменивайтесь питомцами с другими игроками.','No other players online right now.':'Сейчас нет других игроков онлайн.','Waiting... tap to cancel':'Ожидание... нажмите для отмены','Accept':'Принять','Decline':'Отклонить','Player left the trade':'Игрок вышел из обмена','Trade request sent':'Запрос на обмен отправлен','Trade cancelled':'Обмен отменён','Trade complete!':'Обмен завершён!','You are already trading':'Вы уже обмениваетесь','Close the shop first':'Сначала закройте магазин','Not enough inventory space':'Не хватает места в инвентаре','Not enough inventory space for this trade.':'Для этого обмена не хватает места в инвентаре.','Nothing offered yet.':'Пока ничего не предложено.','You have no pets.':'У вас нет питомцев.','Confirm trade':'Подтвердить обмен','Cancel confirm':'Отменить подтверждение','Cancel trade':'Отменить обмен','READY':'ГОТОВ','not ready':'не готов'};
-const RU_W={'Leaderboard':'Таблица лидеров','(You)':'(Вы)','Chat':'Чат','Welcome to':'Добро пожаловать в','Hatched':'Вылупился','Open Egg':'Открыть яйцо','Open Door':'Открыть дверь','Open for':'Открыть за','Open':'Открыть','Boss Key':'Ключ босса','BOSS KEY: gate opened':'КЛЮЧ БОССА: ворота открыты','Opens the gate to Boss':'Открывает ворота к боссу','Permanent. Opens the way to Boss':'Навсегда. Открывает путь к боссу','Gold Bars':'слитков','Gold Bar':'слиток','Coins':'монет','Strength':'сила','Durability':'выносливость','Rebirths':'перерождений','Rebirth':'перерождение','Pet Egg':'яйцо питомца','Pet':'питомец','Boss':'босс','Requires':'Нужно','needs':'нужно','Cooldown':'Перезарядка','Current multiplier:':'Текущий множитель:','Inventory':'Инвентарь','Equipped':'Надето','Equip':'Надеть','Damage':'Урон','Max Lv.':'Макс. ур.','Lv.':'Ур.','Exclusive':'Эксклюзив','Neon, flying,':'Неон, летает,','Sound':'Звук','Language':'Язык','Size':'Размер','ON':'ВКЛ','OFF':'ВЫКЛ','Select':'Выбрать','Trade':'Обмен','Your offer':'Ваше предложение',"'s offer":' - предложение','tap your pets to add or remove':'нажимайте на питомцев, чтобы добавить или убрать','m away - tap to trade':'м от вас - нажмите для обмена','wants to trade':'хочет обменяться','declined':'отклонил(а)','cancelled the trade':'отменил(а) обмен','You:':'Вы:','Them:':'Они:','Selected Player:':'Выбранный игрок:','Admin gift:':'Подарок админа:','Inventory is full!':'Инвентарь полон!','Pet:':'Питомец:','HP':'HP','kg':'кг','KG':'КГ','STR':'СИЛ','DUR':'ВЫН','OPEN:':'ОТКРЫТЬ:','CODE:':'КОД:','BOSS':'БОСС','REBIRTHS':'ПЕРЕРОЖДЕНИЙ','REBIRTH':'ПЕРЕРОЖДЕНИЕ','GOLD BARS':'СЛИТКОВ','Player':'Игрок','ADMIN':'АДМИН','Trades':'Обмен','Rebirths:':'Перерождения:','Waiting...':'Ожидание...','Max Lv. 1':'Макс. ур. 1'};
+const RU_W={'Chat translation':'Перевод чата','Leaderboard':'Таблица лидеров','(You)':'(Вы)','Chat':'Чат','Welcome to':'Добро пожаловать в','Hatched':'Вылупился','Open Egg':'Открыть яйцо','Open Door':'Открыть дверь','Open for':'Открыть за','Open':'Открыть','Boss Key':'Ключ босса','BOSS KEY: gate opened':'КЛЮЧ БОССА: ворота открыты','Opens the gate to Boss':'Открывает ворота к боссу','Permanent. Opens the way to Boss':'Навсегда. Открывает путь к боссу','Gold Bars':'слитков','Gold Bar':'слиток','Coins':'монет','Strength':'сила','Durability':'выносливость','Rebirths':'перерождений','Rebirth':'перерождение','Pet Egg':'яйцо питомца','Pet':'питомец','Boss':'босс','Requires':'Нужно','needs':'нужно','Cooldown':'Перезарядка','Current multiplier:':'Текущий множитель:','Inventory':'Инвентарь','Equipped':'Надето','Equip':'Надеть','Damage':'Урон','Max Lv.':'Макс. ур.','Lv.':'Ур.','Exclusive':'Эксклюзив','Neon, flying,':'Неон, летает,','Sound':'Звук','Language':'Язык','Size':'Размер','ON':'ВКЛ','OFF':'ВЫКЛ','Select':'Выбрать','Trade':'Обмен','Your offer':'Ваше предложение',"'s offer":' - предложение','tap your pets to add or remove':'нажимайте на питомцев, чтобы добавить или убрать','m away - tap to trade':'м от вас - нажмите для обмена','wants to trade':'хочет обменяться','declined':'отклонил(а)','cancelled the trade':'отменил(а) обмен','You:':'Вы:','Them:':'Они:','Selected Player:':'Выбранный игрок:','Admin gift:':'Подарок админа:','Inventory is full!':'Инвентарь полон!','Pet:':'Питомец:','HP':'HP','kg':'кг','KG':'КГ','STR':'СИЛ','DUR':'ВЫН','OPEN:':'ОТКРЫТЬ:','CODE:':'КОД:','BOSS':'БОСС','REBIRTHS':'ПЕРЕРОЖДЕНИЙ','REBIRTH':'ПЕРЕРОЖДЕНИЕ','GOLD BARS':'СЛИТКОВ','Player':'Игрок','ADMIN':'АДМИН','Trades':'Обмен','Rebirths:':'Перерождения:','Waiting...':'Ожидание...','Max Lv. 1':'Макс. ур. 1'};
 const RU_N={'IRON CANYON':'ЖЕЛЕЗНЫЙ КАНЬОН','FROST PEAK GYM':'ЗАЛ ЛЕДЯНОГО ПИКА','MAGMA TITAN ARENA':'АРЕНА МАГМОВЫХ ТИТАНОВ','Pup':'Щенок','Kitten':'Котёнок','Dragon':'Дракон','Pebble':'Камешек','Iron Beetle':'Железный жук','Sand Scorpion':'Песчаный скорпион','Frostling':'Морозко','Toxic Toad':'Ядовитая жаба','Lava Salamander':'Лавовая саламандра','Storm Hawk':'Грозовой ястреб','Void Eye':'Око бездны','Doom Skull':'Череп рока','Crowned Lion':'Коронованный лев','Neon Shield':'Неоновый щит','Neon Blade':'Неоновый клинок','Neon Phoenix':'Неоновый феникс','Neon Drake':'Неоновый дракон','Neon Wolf':'Неоновый волк','Neon Angel':'Неоновый ангел','Ember Cub':'Угольный детёныш','Rust Golem':'Ржавый голем','Canyon Drake':'Каньонный дракон','Snowling':'Снежок','Ice Turtle':'Ледяная черепаха','Frost Dragon':'Ледяной дракон','Ash Hound':'Пепельный пёс','Magma Bull':'Магмовый бык','Inferno Titan':'Адский титан','Common':'Обычный','Rare':'Редкий','Legendary':'Легендарный',
 'Rock Brute':'Каменный громила','Iron Guard':'Железный страж','Sand Crusher':'Песчаный крушитель','Frost Giant':'Ледяной великан','Toxic Ogre':'Ядовитый огр','Lava Beast':'Лавовый зверь','Storm Knight':'Грозовой рыцарь','Void Stalker':'Охотник бездны','Doom Colossus':'Колосс рока','Titan King':'Король титанов',
 'No Hat':'Без шляпы','Classic Hair':'Классическая причёска','Blonde Spikes':'Светлые шипы','Beanie':'Шапочка','Red Cap':'Красная кепка','Top Hat':'Цилиндр','Crown':'Корона','Classic Blue':'Классический синий','Red Tee':'Красная футболка','White Tee':'Белая футболка','Green Hoodie':'Зелёная толстовка','Gold Jacket':'Золотая куртка','Classic Shorts':'Классические шорты','Blue Jeans':'Синие джинсы','Black Joggers':'Чёрные джоггеры','Red Shorts':'Красные шорты','Gold Pants':'Золотые штаны','No Skin':'Без скина','Golden Titan':'Золотой титан','Cyber Ninja':'Кибер-ниндзя','Crimson Champion':'Багровый чемпион','Shadow Knight':'Теневой рыцарь','Starter Pack':'Стартовый набор','Pro Pack':'Про-набор','Mega Pack':'Мега-набор'};
@@ -330,10 +374,10 @@ const PANTS=[['Classic Shorts',0,0x252a38,0],['Red Shorts',40,0xb3122a,0],['Blue
 // skins: name, price, torso, legs, arms, shoes, accent
 const SKINS=[['No Skin',0],['Cyber Ninja',30,0x10131f,0x07090f,0x151a2b,0x00e5ff,0x00e5ff],['Golden Titan',75,0xffc52e,0xb8860b,0xffd76a,0xffe9a0,0xfff1b0],['Shadow Knight',120,0x3b3f4a,0x17181d,0x555b68,0x222222,0x8a2be2],['Crimson Champion',200,0xb3122a,0x4a0610,0xd9909a,0xffc52e,0xff2b3d]];
 const CL=[HATS,SHIRTS,PANTS,SKINS];let W={on:[1,0,0],own:['0-0','0-1','1-0','2-0'],gp:{}};
-try{const d=JSON.parse(localStorage.getItem('titanWear'));if(d&&d.on&&d.own)W=d}catch(e){}
+try{const d=JSON.parse(ST.get('titanWear'));if(d&&d.on&&d.own)W=d}catch(e){}
 W.on[3]=W.on[3]||0;if(!W.own.includes('3-0'))W.own.push('3-0');
 S.gp=W.gp||(W.gp={});
-const saveW=()=>{try{localStorage.setItem('titanWear',JSON.stringify(W))}catch(e){}};
+const saveW=()=>{try{ST.set('titanWear',JSON.stringify(W))}catch(e){}};
 const armor=new THREE.Group(),pads=new THREE.Group(),band=new THREE.Group();up.add(armor);armor.add(pads);head.add(band);
 for(const e of [-1,1]){box(.8,.34,.95,accent,e*.98,1.72,0,pads);box(.56,.5,.16,accent,e*.31,1.14,.43,pads)}box(1.2,.26,.8,accent,0,.1,0,pads);box(.98,.22,.94,accent,0,.26,0,band);box(.9,.3,.14,dark,0,-.17,.42,band);
 function buildHat(hatG,h){hatG.clear();hatG.scale.setScalar(1.12);const b=(w,hh,d,c,x,y,z)=>box(w,hh,d,c,x,y,z,hatG),gold=mat(0xffc52e,{metalness:.7,roughness:.3});
@@ -362,13 +406,13 @@ let spot=null;
 const nearest=()=>stations.find(t=>Math.hypot(P.position.x-t.x,P.position.z-t.z)<4);
 const fmt=n=>n>=1e12?n.toExponential(2):n.toLocaleString('en-US'),fmtS=n=>n>=1e15?n.toExponential(2):n>=1e12?+(n/1e12).toFixed(2)+'T':n>=1e9?+(n/1e9).toFixed(2)+'B':n>=1e6?+(n/1e6).toFixed(2)+'M':n.toLocaleString('en-US'),fmtH=n=>n>=1e6?fmtS(n):n>=1e5?+(n/1e3).toFixed(1)+'K':n.toLocaleString('en-US');
 var rsArm=false,rsT=0;
-function doReset(){window._rs=1;try{for(const k of ['titanSave','titanWear','titanTut'])localStorage.removeItem(k);cfg.lock=-1;saveCfg()}catch(e){}location.reload()}
+function doReset(){window._rs=1;try{for(const k of ['titanSave','titanWear','titanTut'])ST.del(k);cfg.lock=-1;saveCfg()}catch(e){}ST.flush();location.reload()}
 function closePick(){rsArm=false;if(picking&&view=='t'&&T){picking=false;trEnd('Trade cancelled',true)}picking=false;$('pick').style.display='none'}
-const cfg={sound:true,lock:-1};
+const cfg={sound:true,lock:-1,tr:false};
 const SIZE=[0,100,350,800,1600,3000,5500,10000,18000,32000,55000];
 const curSize=()=>{let i=0;while(i<10&&S.str>=SIZE[i+1])i++;return 1+(cfg.lock<0?i:Math.min(i,cfg.lock))/10};
-try{Object.assign(cfg,JSON.parse(localStorage.getItem('titanCfg')))}catch(e){}
-const saveCfg=()=>{try{localStorage.setItem('titanCfg',JSON.stringify(cfg))}catch(e){}};
+try{Object.assign(cfg,JSON.parse(ST.get('titanCfg')))}catch(e){}
+const saveCfg=()=>{try{ST.set('titanCfg',JSON.stringify(cfg))}catch(e){}};
 let ac;const TONES={train:[180,120],hit:[110,55],buy:[520,880],win:[440,1320]};
 function sfx(n){if(!cfg.sound||adOn)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();
  const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime,d=n=='win'?.45:.14,[a,b]=TONES[n];
@@ -447,7 +491,7 @@ function attack(){const n=performance.now(),b=foe;if(busy()||mode||n<nextHit)ret
  if(!S.fists){if(b)toast('Equip Fists to fight');return}
  nextHit=n+400;anim=1;sfx('hit');const dmg=Math.max(1,S.str);if(punchPlayers(dmg))return;if(!b||b.dead>0)return;
  b.hp-=Math.max(1,S.str);if(b.hp>0)return;
- const i=bosses.indexOf(b),coins=coinsFor(i);b.hp=b.max;b.dead=2;S.coins+=coins;S.hp=maxHp();addXP(50*2**i);sfx('win');
+ const i=bosses.indexOf(b),coins=coinsFor(i);b.hp=b.max;b.dead=2;S.coins+=coins;S.hp=maxHp();addXP(50*2**i);sfx('win');CG.happy();
  let msg='+'+fmt(coins)+' Coins';
  if(Math.random()<petChance(i))msg+=givePet(dropPet(i))?', Pet: '+PETS[dropPet(i)].n:', Inventory is full!';
  if(Math.random()<.008){S.gold++;msg+=', 1 Gold Bar'}
@@ -493,12 +537,13 @@ function openMenu(v,arg){if(open||adOn)return;view=v;$('pw').className='box win 
  if(v=='r'){const need=7500*(S.reb+1),prize=Math.round(250*(S.reb+1)*(1+coinBonus())*(S.gp.coin?2:1)),ok=S.str>=need&&S.dur>=need;title('Rebirth');
   const bar=(n,x)=>`<p>${n}: ${fmt(Math.floor(x))} / <em>${fmt(need)}</em></p><div class="meter"><i style="width:${Math.min(100,x/need*100)}%"></i></div>`;
   $('ws').innerHTML=`<p>Trade your Strength and Durability for rewards!</p>${bar('Strength',S.str)}${bar('Durability',S.dur)}<div class="rew"><div>+1 Rebirth</div><div>+${fmt(prize)} Coins</div><div>+10% Multiplier</div></div><button class="go" ${ok?'':'disabled'}>CONFIRM</button><p>Current multiplier: x${(1+S.reb*.1).toFixed(1)}</p>`;
-  $('ws').querySelector('.go').onclick=()=>{if(!ok)return;S.str=S.dur=0;S.reb++;S.coins+=prize;S.hp=100;addXP(500);sfx('win');leave();toast('Rebirth complete');openMenu('r')}}
+  $('ws').querySelector('.go').onclick=()=>{if(!ok)return;S.str=S.dur=0;S.reb++;S.coins+=prize;S.hp=100;addXP(500);sfx('win');CG.happy();leave();toast('Rebirth complete');openMenu('r')}}
  else if(v=='code'||v=='door'||v=='adm'||v[0]=='z')extraMenu(v);
  else if(v=='cfg'){title('Settings');
   card('Sound: '+(cfg.sound?'ON':'OFF'),'Tap to switch',()=>{cfg.sound=!cfg.sound;saveCfg();sfx('buy');openMenu('cfg')});
-  card('Language: '+(LANG=='ru'?'Русский':'English'),'English / Русский',()=>{cfg.lang=LANG=='ru'?'en':'ru';saveCfg();save();location.reload()});
-  if(rsArm){card('WARNING! This will erase ALL your progress','Press again to confirm',doReset);$('ws').lastChild.classList.add('bad');card('Cancel','Keep my progress',()=>{rsArm=false;openMenu('cfg')})}
+  card('Chat translation: '+(cfg.tr?'ON':'OFF'),'Uses internet (online service)',()=>{cfg.tr=!cfg.tr;saveCfg();openMenu('cfg')});
+  card('Language: '+(LANG=='ru'?'Русский':'English'),'English / Русский',()=>{cfg.lang=LANG=='ru'?'en':'ru';saveCfg();save();ST.flush();location.reload()});
+  ifrsArm;$('ws').lastChild.classList.add('bad');card('Cancel','Keep my progress',()=>{rsArm=false;openMenu('cfg')})}
   else card('Reset Progress','Erase everything (asks to confirm)',()=>{rsArm=true;clearTimeout(rsT);rsT=setTimeout(()=>{rsArm=false;if(picking&&view=='cfg')openMenu('cfg')},8000);openMenu('cfg')});
   const set=i=>{cfg.lock=i;saveCfg();openMenu('cfg')};card('Auto Max Unlocked','Grow with Strength',()=>set(-1),cfg.lock<0);
   SIZE.forEach((need,i)=>card('Size '+(+(1+i/10).toFixed(1)).toFixed(1),S.str>=need?(cfg.lock==i?'Locked in':'Select'):'Requires '+fmt(need)+' Strength',()=>set(i),S.str<need||cfg.lock==i))}
@@ -530,7 +575,7 @@ const board=sign('BOSSES',8,-14,3.6,54,'#7a1020');board.rotation.y=Math.PI;
 function boardHit(x,y){ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},cam);if(!ray.intersectObject(board).length)return false;openMenu('b');return true}
 // ===== leaderboard (players in your room, live) =====
 const LBK=['str','dur','reb'],LBN=['STRENGTH','DURABILITY','REBIRTHS'],lbNum=n=>typeof n=='number'&&Number.isFinite(n)&&n>=0&&n<1e15;
-const wasAdmin=()=>{if(S.admin)return true;try{return !!localStorage.getItem('titanAdm')}catch(e){return false}};
+const wasAdmin=()=>{if(S.admin)return true;try{return !!ST.get('titanAdm')}catch(e){return false}};
 function lbRows(){const rows=[];
  if(!wasAdmin())rows.push({name:'You',me:1,str:Math.floor(S.str),dur:Math.floor(S.dur),reb:S.reb|0});
  for(const r of Object.values(remotes)){const t=r.target;if(!t||t.la||t.adm)continue;rows.push({name:r.label,str:lbNum(t.str)?t.str:0,dur:lbNum(t.dur)?t.dur:0,reb:lbNum(t.reb)?t.reb:0})}
@@ -550,7 +595,7 @@ function lbDraw(){const lists=[0,1,2].map(lbTop),pages=Math.max(1,Math.ceil(Math
    if(e){g.font='bold 21px Verdana';g.fillText(ru(e.name),120,y,230);g.textAlign='right';g.fillStyle='#ffd84a';g.fillText(fmtS(e.v),480,y,120)}
    else{g.fillStyle='#667';g.fillText('-',120,y)}}
   p.t.needsUpdate=true})}
-function lbTick(){if(S.admin)try{localStorage.setItem('titanAdm','1')}catch(e){}}
+function lbTick(){if(S.admin)try{ST.set('titanAdm','1')}catch(e){}}
 function lbUI(tab){tab=tab|0;$('pt').textContent='Leaderboard';const w=$('ws'),names=['Strength','Durability','Rebirths'];
  w.innerHTML='<div class="lbt"></div><p class="lbn">Players currently online in your room are ranked here.</p><div class="lbl"></div>';
  const T=w.querySelector('.lbt'),Ls=w.querySelector('.lbl'),a=lbTop(tab);
@@ -588,20 +633,24 @@ function render(){$('cards').innerHTML='';$('st').textContent=win=='cl'?'CLOTHES
 function cooldown(){document.querySelectorAll('.adb').forEach(b=>{const left=S[b.dataset.k];b.disabled=left>0;const t=left>0?`Cooldown: ${Math.ceil(left)}s`:'1 Ad';if(b.textContent!=t)b.textContent=t})}
 function shop(v){if(adOn)return;if(v){release();for(const c in keys)keys[c]=false;closePick();win=v;tab=0}open=!!v;$('shop').style.display=v?'flex':'none';if(v)render()}
 $('x').onclick=()=>shop(false);$('sh').onclick=e=>{shop('shop');e.target.blur()};
-// ===== ADS: connect your rewarded ad here =====
-// Call onFinished() only after the ad was fully watched, onError() otherwise.
-function showRewardedAd(onFinished,onError){
- onError('Ad is not connected yet');
-}
+// ===== ADS: CrazyGames rewarded ads =====
+var adReq=false;
+function adLock(){adOn=true;release();for(const c in keys)keys[c]=false;try{if(ac)ac.suspend()}catch(e){}$('adov').style.display='flex'}
+function adUnlock(){adOn=false;adReq=false;$('adov').style.display='none';try{if(ac&&cfg.sound)ac.resume()}catch(e){}}
 function playAds(reward,key,time){
- if(S[key]>0||adOn)return;adOn=true;release();let done=false;
- showRewardedAd(()=>{if(done)return;done=true;adOn=false;S.gold+=reward;S[key]=time;sfx('buy');toast('+'+reward+' Gold Bars');cooldown()},
-  msg=>{if(done)return;done=true;adOn=false;toast(typeof msg=='string'?msg:'Ad failed, no reward')})}
+ if(S[key]>0||adOn||adReq)return;adReq=true;let done=false;
+ setTimeout(()=>{if(!done&&!adOn){done=true;adReq=false}},15000);
+ CG.rewarded({
+  adStarted:()=>{if(!done)adLock()},
+  adFinished:()=>{if(done)return;done=true;adUnlock();S.gold+=reward;S[key]=time;sfx('buy');toast('+'+reward+' Gold Bars');cooldown();save()},
+  adError:e=>{if(done)return;done=true;adUnlock();const c=e&&e.code;toast(c=='unfilled'?'No ad available, try again later':c=='adblock'?'Please disable your ad blocker to watch ads':c=='unavailable'?'Ads are available only on CrazyGames':'Ad failed, no reward')}})}
 
 function warp(x,z){leave();closePick();P.position.set(x,0,z);vy=0;yaw=0}
 const near=(x,z,r=2.6)=>Math.hypot(P.position.x-x,P.position.z-z)<r;
 let zoneMsg=false,last=performance.now(),walk=0,blocked=false;
-function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.05);
+function gpSync(){CG[(open||picking||adOn||adReq||document.hidden||LY.rot)?'stop':'start']()}
+document.addEventListener('visibilitychange',gpSync);
+function loop(now){requestAnimationFrame(loop);gpSync();const dt=Math.min((now-last)/1000,.05);
  const real=(now-last)/1000;last=now;
  if(!adOn)for(const k of ['c1','c2'])S[k]=Math.max(0,S[k]-real);
  const p=P.position,sc=curSize(),k=sc-1;
@@ -687,8 +736,8 @@ function openGates(){bosses.forEach((b,i)=>{if(b.gate){b.gate.visible=doorSigns[
 // ===== save =====
 const SAVE=['str','dur','gold','coins','reb','keys','pets','up','codes','w','c1','c2','admin'];
 S.codes=[];S.w={};S.admin=false;
-try{const d=JSON.parse(localStorage.getItem('titanSave'));if(d)for(const k of SAVE)if(d[k]!==undefined&&d[k]!==null)S[k]=d[k]}catch(e){}
-function save(){if(window._rs)return;try{localStorage.setItem('titanSave',JSON.stringify(Object.fromEntries(SAVE.map(k=>[k,S[k]]))));saveW();saveCfg()}catch(e){}}
+try{const d=JSON.parse(ST.get('titanSave'));if(d)for(const k of SAVE)if(d[k]!==undefined&&d[k]!==null)S[k]=d[k]}catch(e){}
+function save(){if(window._rs)return;try{ST.set('titanSave',JSON.stringify(Object.fromEntries(SAVE.map(k=>[k,S[k]]))));saveW();saveCfg()}catch(e){}}
 S.hp=maxHp();openGates();setInterval(save,2000);addEventListener('pagehide',save);document.addEventListener('visibilitychange',save);
 // ===== codes =====
 const CODES={strongst:['str',100],superstrongst:['str',250],durability:['dur',50]};
@@ -730,27 +779,68 @@ async function translate(t){if(!cyr(t))return t;const q=encodeURIComponent(t);
  try{const d=await jget('https://lingva.ml/api/v1/ru/en/'+q),r=d.translation;if(r&&!cyr(r))return r}catch(e){}
  return null}
 function showChat(t){const d=document.createElement('div');d.textContent='ADMIN: '+String(t).slice(0,160);$('chat').style.top=$('hud').getBoundingClientRect().bottom+6+'px';$('chat').appendChild(d);while($('chat').children.length>2)$('chat').firstChild.remove();setTimeout(()=>d.remove(),15000)}
-async function sendChat(t){let r=await translate(t);if(r===null){r=t;toast('Translation unavailable, sent as is')}showChat(r);send({t:'c',text:r})}
+async function sendChat(t){let r=t;if(cfg.tr&&cyr(t)){r=await translate(t);if(r===null){r=t;toast('Translation unavailable, sent as is')}}showChat(r);send({t:'c',text:r})}
 // ===== multiplayer (PeerJS, host relays to everyone) =====
 function tag(){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex(256,96,g=>{g.font='900 66px Verdana';g.textAlign='center';g.lineWidth=10;g.strokeStyle='#000';g.strokeText('ADMIN',128,70);g.fillStyle='#ff1a1a';g.fillText('ADMIN',128,70)})}));s.scale.set(3,1.1,1);s.position.y=4.6;return s}
 const myTag=tag();P.add(myTag);
 const remotes={};let peer=null,conns=[],isHost=false,sendAt=0,count=0;
 function send(m,skip){for(const c of conns)if(c!==skip&&c.open)c.send(m)}
-function drop(id){trLost(id);const r=remotes[id];if(r){scene.remove(r.g);delete remotes[id]}}
-function avatar(id){const g=new THREE.Group(),b=new THREE.Group();g.add(b);scene.add(g);const m=[mat(0),mat(0),mat(0)];
- box(1.3,1.5,.75,m[0],0,1.95,0,b);box(.85,.8,.8,skin,0,3.1,0,b);for(const e of [-.18,.18])box(.1,.12,.05,dark,e,3.18,.41,b);
- const limb=(x,y,c)=>{const l=new THREE.Group();l.position.set(x,y,0);b.add(l);box(.52,1.2,.55,c,0,-.55,0,l);return l};
- const arms=[limb(-.95,2.65,m[2]),limb(.95,2.65,m[2])];limb(-.35,1.2,m[1]);limb(.35,1.2,m[1]);
- const hat=new THREE.Group();hat.position.y=3.1;b.add(hat);const t=tag();g.add(t);
- return remotes[id]={g,b,m,arms,hat,t,h:-1,label:'Player '+(++count),target:null}}
+function drop(id){trLost(id);const r=remotes[id];if(r){scene.remove(r.g);if(r.petG)r.petG.forEach(p=>scene.remove(p));delete remotes[id]}}
+// remote players = full copy of the local character model (own materials), so skins/clothes look exactly the same
+let charRoles=false;
+function tagRoles(){body.userData.r='body';up.userData.r='up';torso.userData.r='torso';arms.forEach((g,i)=>g.userData.r='arm'+i);legs.forEach((g,i)=>g.userData.r='leg'+i);
+ hatG.userData.r='hat';pads.userData.r='pads';band.userData.r='band';bell.userData.r='bell';plates.userData.r='plates';myTag.userData.r='tag';charRoles=true}
+function avatar(id){if(!charRoles)tagRoles();
+ const g=P.clone(true),R={},mp=new Map();
+ g.traverse(o=>{if(o.userData&&o.userData.r)R[o.userData.r]=o});
+ if(R.tag&&R.tag.parent)R.tag.parent.remove(R.tag);
+ g.traverse(o=>{if(o.isMesh&&o.material){if(!mp.has(o.material))mp.set(o.material,o.material.clone());o.material=mp.get(o.material)}});
+ const M={shirt:mp.get(shirt),pants:mp.get(pants),flesh:mp.get(flesh),shoe:mp.get(shoe),accent:mp.get(accent)};
+ g.rotation.set(0,0,0);R.body.scale.setScalar(1);R.body.position.y=0;R.up.rotation.set(0,0,0);
+ for(const k of ['arm0','arm1','leg0','leg1']){R[k].rotation.set(0,0,0)}R.bell.visible=false;R.plates.visible=false;
+ scene.add(g);const t=tag();g.add(t);
+ return remotes[id]={g,R,M,t,label:'Player '+(++count),target:null,walk:0,mv:0,wk:'',hk:-1,petG:null}}
+function rmLook(r,w){const [h,t,n,sk]=w,k=SKINS[sk],on=sk>0,M=r.M,R=r.R;buildHat(R.hat,h);
+ M.shirt.color.setHex(on?k[2]:SHIRTS[t][2]);M.pants.color.setHex(on?k[3]:PANTS[n][2]);M.flesh.color.setHex(on?k[4]:0xffc79a);M.shoe.color.setHex(on?k[5]:0xe23b3b);
+ M.accent.color.setHex(on?k[6]:0x1565d8);M.accent.emissive.setHex(on?k[6]:0);M.accent.emissiveIntensity=.4;
+ for(const m of [M.shirt,M.flesh,M.pants]){m.metalness=on?.5:0;m.roughness=on?.4:.7}
+ R.pads.visible=R.band.visible=on;
+ for(const a of [R.arm0,R.arm1])for(const i of [1,2,3])if(a.children[i])a.children[i].material=SHIRTS[t][3]?M.shirt:M.flesh;
+ for(const l of [R.leg0,R.leg1])if(l.children[1])l.children[1].material=PANTS[n][3]?M.pants:M.flesh}
+function rmPets(r,d,dt,now){const ids=d._p||[];
+ if(!r.petG&&ids.length)r.petG=[0,1,2,3].map(()=>{const g=new THREE.Group();scene.add(g);g.visible=false;return g});
+ if(!r.petG)return;
+ r.petG.forEach((g,n)=>{const id=ids[n];g.visible=id!==undefined;if(id===undefined)return;if(g.userData.id!==id)buildPet(g,id);
+  const bx=r.g.position.x+[-2,2,-4,4][n]-Math.sin(d.r)*2.5,bz=r.g.position.z-Math.cos(d.r)*2.5,e=Math.min(1,dt*5);
+  if(Math.abs(g.position.x-bx)>30||Math.abs(g.position.z-bz)>30)g.position.set(bx,1,bz);
+  g.position.x+=(bx-g.position.x)*e;g.position.z+=(bz-g.position.z)*e;g.position.y=(id>12&&id<19?3:1)+Math.sin(now/300+n)*.3;g.rotation.y=d.r})}
+function rmUpdate(r,d,dt,now){const R=r.R,g=r.g,tgt=new THREE.Vector3(d.x,d.y,d.z);
+ if(g.position.distanceTo(tgt)>30)g.position.copy(tgt);
+ const ox=g.position.x,oz=g.position.z;g.position.lerp(tgt,Math.min(1,dt*10));g.rotation.y=d.r;
+ const spd=Math.hypot(g.position.x-ox,g.position.z-oz)/Math.max(dt,.001);r.mv+=(spd-r.mv)*Math.min(1,dt*8);r.walk+=dt*9;
+ const sc=Math.min(2,Math.max(1,d.sc)),k=sc-1,air=d.y>.05,moving=r.mv>1.5,anim=Math.max(0,+d.a||0),an=Math.sin(Math.min(1,anim)*Math.PI),
+  sit=d.m=='d',lift=d.m=='s',sw=moving&&!air?Math.sin(r.walk)*.8:0,ease=Math.min(1,dt*18),to=(o,key,v)=>o[key]+=(v-o[key])*ease;
+ if(Array.isArray(d._w)){const key=d._w.join(',');if(key!==r.wk){r.wk=key;rmLook(r,d._w)}}
+ else{r.M.shirt.color.setHex(d.col[0]|0);r.M.pants.color.setHex(d.col[1]|0);r.M.flesh.color.setHex(d.col[2]|0);if(r.hk!==d.h){r.hk=d.h;buildHat(R.hat,d.h|0)}}
+ R.body.scale.setScalar(sc);
+ [R.arm0,R.arm1].forEach((a,i)=>{const side=i?1:-1;a.scale.set(1+k*.5,1,1+k*.5);a.position.x=side*(.85+k*.14);
+  to(a.rotation,'x',sit?-2.3:lift&&i?-an*2.1:!d.m&&anim>0&&i?-an*1.7:air?-2.6:i?-sw:sw);to(a.rotation,'z',sit?-side*.5:side*(air?.35:.08))});
+ [R.leg0,R.leg1].forEach((l,i)=>to(l.rotation,'x',sit?-1.5:air?(i?.5:-.7):i?sw:-sw));
+ to(R.up.rotation,'x',sit?-1.4+an*1.1:moving?.12:0);
+ to(R.body.position,'y',sit?-.95*sc:moving&&!air?Math.abs(Math.sin(r.walk))*.12:0);
+ R.torso.scale.x=1+k*.15;R.bell.visible=lift;R.plates.visible=sit;
+ r.t.visible=!!d.adm;r.t.position.y=4.6*sc;
+ rmPets(r,d,dt,now)}
 function onData(d,c){if(!d||typeof d!='object')return;
  if(d.t=='full'){c.full=true;c.close();return}
  const from=isHost?c.peer:d.from||c.peer;if(isHost){d.from=c.peer;send(d,c)}
  if(d.t=='bye'){if(!isHost)drop(d.from);return}
- if(d.t=='p'){if(![d.x,d.y,d.z,d.r,d.sc].every(Number.isFinite)||!Array.isArray(d.col))return;const r=remotes[from]||avatar(from);r.target=d;r.seen=performance.now()}
+ if(d.t=='p'){if(![d.x,d.y,d.z,d.r,d.sc].every(Number.isFinite)||!Array.isArray(d.col))return;const r=remotes[from]||avatar(from);
+   const w=d.w;d._w=Array.isArray(w)&&w.length==4&&w.every(Number.isInteger)&&w[0]>=0&&w[0]<HATS.length&&w[1]>=0&&w[1]<SHIRTS.length&&w[2]>=0&&w[2]<PANTS.length&&w[3]>=0&&w[3]<SKINS.length?w.slice():null;
+   d._p=Array.isArray(d.pt)?d.pt.slice(0,4).filter(x=>Number.isInteger(x)&&x>=0&&PETS[x]):[];
+   r.target=d;r.seen=performance.now()}
  else if(d.t=='c')showChat(d.text);
  else if(d.t=='tr')trMsg(d,from);
- 
  else if(d.t=='m')pcRecv(d,from);
  else if(d.t=='g'){if(d.to=='all'||d.to==peer.id)grant(d.k,d.v)}
  else if(d.t=='s')spawnGear(d);
@@ -784,7 +874,7 @@ function trStart(id,init){T={id,init,mine:[],theirs:[],myOk:false,theirOk:false,
 function trToggle(q){if(!T||T.lock)return;const i=T.mine.findIndex(m=>m.q==q);if(i>=0)T.mine.splice(i,1);else T.mine.push({q,id:q.id,lv:q.lv,xp:q.xp});
  T.myOk=T.theirOk=false;sendTr({op:'off',to:T.id,pets:T.mine.map(m=>({id:m.id,lv:m.lv,xp:m.xp}))});trRender()}
 function trOk(on){if(!T||T.lock)return;if(on&&!trFits()){toast('Not enough inventory space');return}
- T.myOk=on;sendTr({op:on?'ok':'unok',to:T.id,a:trH(T.mine),b:trH(T.theirs)});trCheck();trRender()}
+ T.myOk=on;sendTr({op:'ok':'unok',to:T.id,a:trH(T.mine),b:trH(T.theirs)});trCheck();trRender()}
 function trCheck(){if(T&&T.init&&T.myOk&&T.theirOk&&!T.lock){T.lock=true;sendTr({op:'fin',to:T.id,a:trH(T.mine),b:trH(T.theirs)})}}
 function trExec(){const t=T;if(!trFits())return false;for(const m of t.mine)S.pets.splice(S.pets.indexOf(m.q),1);
  for(const p of t.theirs)S.pets.push({id:p.id,lv:p.lv,xp:p.xp,on:false});sel=null;save();sfx('win');T=null;toast('Trade complete!');trRender();return true}
@@ -829,9 +919,9 @@ $('pct').onclick=e=>{pcOpen=!pcOpen;if(pcOpen)pcUnread=0;pcUI();e.target.blur()}
 $('psend').onclick=pcSend;$('pin').onkeydown=e=>{e.stopPropagation();if(e.key=='Enter')pcSend()};$('pin').onkeyup=e=>e.stopPropagation();
 // ===== tutorial =====
 const STEPS=[['Step 1/4: Walk to a Dumbbell Rack, press Use and do one rep',-26,-6],['Step 2/4: Walk to an Ab Mat',26,-6],['Step 3/4: Visit the Pet Egg (or open the Shop)',-32,-36],['Step 4/4: Go to the Bosses sign',-14,52]];
-let step=0,str0=S.str;try{if(localStorage.getItem('titanTut'))step=4}catch(e){}
+let step=0,str0=S.str;try{if(ST.get('titanTut'))step=4}catch(e){}
 const arrow=add(new THREE.ConeGeometry(1,2.2,8),mat(0xffe100,{emissive:0xaa8800}),0,7,0);arrow.rotation.x=Math.PI;
-function endTut(){step=4;try{localStorage.setItem('titanTut','1')}catch(e){}}
+function endTut(){step=4;try{ST.set('titanTut','1')}catch(e){}}
 $('skip').onclick=endTut;
 function tutorial(now){const on=step<4;$('tut').style.display=on?'block':'none';arrow.visible=on&&Math.abs(P.position.x)<100;if(!on)return;
  const [text,x,z]=STEPS[step];$('tt').textContent=text;arrow.position.set(x,7+Math.sin(now/200)*.5,z);
@@ -840,14 +930,21 @@ function tutorial(now){const on=step<4;$('tut').style.display=on?'block':'none';
 // ===== per frame =====
 function extraTick(dt,now){const p=P.position;tutorial(now);
  myTag.visible=S.admin;$('adm').style.display=S.admin?'block':'none';
- if(peer&&now>sendAt){sendAt=now+100;send({t:'p',from:peer.id,x:p.x,y:p.y,z:p.z,r:P.rotation.y,sc:curSize(),a:anim,m:mode?mode.type:'',col:[shirt.color.getHex(),pants.color.getHex(),flesh.color.getHex()],h:W.on[0],adm:S.admin,la:wasAdmin(),str:Math.floor(S.str),dur:Math.floor(S.dur),reb:S.reb|0})}
- for(const [id,r] of Object.entries(remotes)){const d=r.target;if(!d)continue;if(now-r.seen>6000){drop(id);continue}
-  if(Math.abs(r.g.position.x-d.x)>30)r.g.position.set(d.x,d.y,d.z);r.g.position.lerp(new THREE.Vector3(d.x,d.y,d.z),Math.min(1,dt*10));r.g.rotation.y=d.r;
-  r.b.scale.setScalar(Math.min(2,Math.max(1,d.sc)));r.m.forEach((m,i)=>m.color.setHex(d.col[i]|0));
-  if(r.h!==d.h){r.h=d.h;buildHat(r.hat,d.h)}
-  r.b.rotation.x=d.m=='d'?-1.3:0;r.arms.forEach((a,i)=>a.rotation.x=i?-Math.sin((+d.a||0)*Math.PI)*1.8:0);r.t.visible=!!d.adm;r.t.position.y=4.6*r.b.scale.y}}
+ if(peer&&now>sendAt){sendAt=now+100;send({t:'p',from:peer.id,x:p.x,y:p.y,z:p.z,r:P.rotation.y,sc:curSize(),a:anim,m:mode?mode.type:'',col:[shirt.color.getHex(),pants.color.getHex(),flesh.color.getHex()],h:W.on[0],w:[W.on[0]|0,W.on[1]|0,W.on[2]|0,W.on[3]|0],pt:worn().slice(0,4).map(q=>q.id),adm:S.admin,la:wasAdmin(),str:Math.floor(S.str),dur:Math.floor(S.dur),reb:S.reb|0})}
+ for(const [id,r] of Object.entries(remotes)){const d=r.target;if(!d)continue;if(now-r.seen>6000){drop(id);continue}rmUpdate(r,d,dt,now)}}
 $('cd').onclick=e=>{openMenu('code');e.target.blur()};$('adm').onclick=e=>{if(S.admin)openMenu('adm');e.target.blur()};
 requestAnimationFrame(loop);
+</script>
+<script>
+(function(){
+ function run(){
+  try{CG.loadingStart()}catch(e){}
+  var s=document.createElement('script');s.text=document.getElementById('main-src').textContent;document.body.appendChild(s);
+  var l=document.getElementById('ld');if(l)l.remove();
+  try{CG.loadingStop()}catch(e){}
+ }
+ CG.init().then(run,run);
+})();
 </script>
 </body>
 </html>
