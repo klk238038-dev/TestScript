@@ -178,7 +178,7 @@ function sim(dt){if(W.ov)return;W.tm+=dt;if(W.tm>=480){W.ov=2;return}
   if(c.length){const i=c[Math.random()*c.length|0],w=WN[i],b=W.wins[i].hp<=0;W.mons.push({w:i,st:b?2:0,x:w.x+w.dx*50,y:w.y,h:0,f:0,wi:0,wt:0})}}
  const ps=pl().filter(p=>!p.dead);
  const atDoor=W.mons.filter(m=>m.st===1&&!WP[m.w][m.wi]);
- atDoor.forEach((m,idx)=>{const off=(idx-1.5)*28;m.x=750+off;m.y=820+(idx%2===0?-16:16)});
+ atDoor.forEach((m,idx)=>{m.x=768;m.y=775+idx*30});
  for(const m of W.mons){let lit=0,tur=0;
   for(const p of ps)if(p.on){const d=Math.hypot(m.x-p.x,m.y-p.y),df=Math.abs(((Math.atan2(m.y-p.y,m.x-p.x)-p.a+3*Math.PI)%(2*Math.PI))-Math.PI);if(d<(p.lm===2?480:300)&&df<.4){lit=1;if(p.lm===2)tur=1}}
   m.f=Math.max(0,m.f+dt*(lit?(tur?1.6:.5):-.4));
@@ -256,12 +256,9 @@ function draw(){const gm=me.sc==='game';
    g.fillStyle=W.dc?'#8a8f99':'#555';if(W.dc)g.fillRect(738,740,24,160);else{g.fillRect(738,740,24,24);g.fillRect(738,876,24,24)}}}
  else lifts.forEach((l,i)=>{g.fillStyle='#4a4d55';g.fillRect(l.x,0,l.w,70);g.fillStyle='#ddd';g.fillText(i+1,l.x+l.w/2,48)});
  if(gm&&W){
-  let doorIdx=0;
   for(const m of W.mons){
    if(m.st!==1&&Math.hypot(WN[m.w].ix-me.x,WN[m.w].y-me.y)>=90)continue;
-   const atDoor=m.st===1&&!WP[m.w][m.wi];
-   const hOff=atDoor?((doorIdx++)-1.5)*22:0;
-   const mx=m.x+(atDoor?(doorIdx%2===0?14:-14):0),my=m.y+hOff;
+   const mx=m.x,my=m.y;
    g.fillStyle='#000';g.beginPath();g.ellipse(mx,my+6,16,8,0,0,7);g.fill();
    g.fillStyle=m.st?'#8b0000':'#511';g.beginPath();g.arc(mx,my-12,17,0,7);g.fill();
    g.fillStyle='#f33';g.fillRect(mx-8,my-18,5,4);g.fillRect(mx+3,my-18,5,4)
