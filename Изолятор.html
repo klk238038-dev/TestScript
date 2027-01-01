@@ -78,20 +78,45 @@ function rx(s,src){let m;try{m=JSON.parse(s)}catch{return}
  else if(m.t==='a'&&W&&W.h===id)apply(m.a,m.f)}
 function chat(t,n){const d=document.createElement('div');d.textContent=(n?n+': ':'')+t;$('#lg').append(d);while($('#lg').children.length>6)$('#lg').firstChild.remove()}
 $('#ci').onkeydown=e=>{if(e.key==='Enter'&&e.target.value){chat(e.target.value,me.name);tx({t:'c',n:me.name,x:e.target.value});e.target.value=''}};
-// WebRTC вручную
-let pc,stream,an,buf,mic=0,lvl=0;
-const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
-function mk(){pc=new RTCPeerConnection(ICE);if(stream)stream.getTracks().forEach(t=>pc.addTrack(t,stream));pc.ontrack=e=>{const a=new Audio();a.srcObject=e.streams[0];a.play().catch(()=>{})};return pc}
-function wire(d){d.onopen=()=>{dcs.push(d);chat('🔗 игрок подключён')};d.onclose=()=>{const i=dcs.indexOf(d);if(i>=0)dcs.splice(i,1)};d.onmessage=e=>rx(e.data,d)}
-const gath=()=>new Promise(r=>{if(pc.iceGatheringState==='complete')r();else{pc.onicegatheringstatechange=()=>pc.iceGatheringState==='complete'&&r();setTimeout(r,4000)}});
-const ns=t=>$('#ns').textContent=t,rd=()=>JSON.parse(atob($('#code').value.trim()));
-const tryN=f=>async()=>{try{await f()}catch(e){ns('Ошибка: '+e.message)}};
-$('#nOff').onclick=tryN(async()=>{mk();wire(pc.createDataChannel('g'));await pc.setLocalDescription(await pc.createOffer());await gath();$('#code').value=btoa(JSON.stringify(pc.localDescription));ns('Отправьте код другу, потом вставьте его ответ и нажмите «3».')});
-$('#nAns').onclick=tryN(async()=>{mk();pc.ondatachannel=e=>wire(e.channel);await pc.setRemoteDescription(rd());await pc.setLocalDescription(await pc.createAnswer());await gath();$('#code').value=btoa(JSON.stringify(pc.localDescription));ns('Отправьте этот ответ создателю.')});
-$('#nFin').onclick=tryN(async()=>{await pc.setRemoteDescription(rd());ns('Соединяемся…')});
-$('#net').onclick=()=>$('#nm').style.display='flex';$('#nx').onclick=()=>$('#nm').style.display='none';$('#code').onclick=e=>e.target.select();
-$('#mic').onclick=async()=>{if(mic){stream.getTracks().forEach(t=>t.stop());mic=0;an=0;$('#mic').textContent='🎤';return}
- try{stream=await navigator.mediaDevices.getUserMedia({audio:true});const ac=new AudioContext();an=ac.createAnalyser();buf=new Uint8Array(an.fftSize);ac.createMediaStreamSource(stream).connect(an);mic=1;$('#mic').textContent='🎙'}catch{chat('Микрофон недоступен')}};
+// Сеть: бесплатный сервер PeerJS, код из 6 цифр
+let an,buf,mic=0,lvl=0,peer;
+const PRE='izolyator-game-';
+const lib=document.createElement('script');
+lib.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+document.head.append(lib);
+$('#nm').innerHTML='<h3>Игра с друзьями</h3><button id=nHost>Создать комнату</button><input id=code inputmode=numeric maxlength=6 placeholder="000000" style="width:200px;font-size:30px;text-align:center;background:#111;color:#fff;border:1px solid #c1121f;border-radius:8px"><button id=nJoin>Войти по коду</button><div id=ns></div><button id=nx>Закрыть</button>';
+const ns=t=>$('#ns').textContent=t;
+function reset(){const p=peer;peer=null;if(p)p.destroy();dcs.length=0}
+function wire(c){
+ const d={get readyState(){return c.open?'open':'closed'},send:s=>c.send(s)};
+ c.on('open',()=>{dcs.push(d);ns('✅ Подключено');chat('🔗 игрок подключён')});
+ c.on('data',s=>rx(s,d));
+ c.on('close',()=>{const i=dcs.indexOf(d);if(i>=0){dcs.splice(i,1);chat('Игрок отключился')}})}
+function start(peerId,onOpen){
+ if(!window.Peer){ns('Нет связи с сервером, проверь интернет и нажми ещё раз');return}
+ reset();
+ const p=peer=peerId?new Peer(peerId):new Peer();
+ p.on('open',()=>onOpen(p));
+ p.on('disconnected',()=>{if(peer===p&&!p.destroyed)p.reconnect()});
+ p.on('error',e=>{
+  if(e.type==='unavailable-id')host();
+  else ns(e.type==='peer-unavailable'?'Комната не найдена':'Ошибка сети: '+e.type)});
+ return p}
+function host(){
+ const code=String(Math.floor(100000+Math.random()*900000));
+ ns('Создаю комнату…');
+ const p=start(PRE+code,()=>{$('#code').value=code;ns('Назови этот код друзьям')});
+ if(p)p.on('connection',wire)}
+function join(){
+ const code=$('#code').value.replace(/\D/g,'');
+ if(code.length!==6){ns('Введи 6 цифр');return}
+ ns('Подключаюсь…');
+ const p=start(null,p=>wire(p.connect(PRE+code,{reliable:true,serialization:'raw'})));
+ if(p)setTimeout(()=>{if(peer===p&&!dcs.length)ns('Не получилось. Проверь код или смени сеть')},15000)}
+$('#nHost').onclick=host;
+$('#nJoin').onclick=join;
+$('#net').onclick=()=>$('#nm').style.display='flex';
+$('#nx').onclick=()=>$('#nm').style.display='none';
 // ---- ввод
 const K={},mv={x:0,y:0},av={x:0,y:0};
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();K[k]=1;if(k==='e')act();if(k==='f')zap();if(k==='1')me.sl=0;if(k==='2'&&W&&W.kt===id&&!W.ku)me.sl=1});
